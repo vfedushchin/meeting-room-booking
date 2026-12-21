@@ -130,14 +130,13 @@ export function handlers(
         fail(500, "INTERNAL_ERROR", "Could not save. Please retry."),
       ) ??
       (!current
-        ? demoFailure("conflict", () => {
-            write([...others, { ...b, title: "Team meeting" }]);
-            return fail(
+        ? demoFailure("conflict", () =>
+            fail(
               409,
               "BOOKING_CONFLICT",
-              "This time was just booked. Choose another interval.",
-            );
-          })
+              "Simulated booking conflict. Choose another interval.",
+            ),
+          )
         : undefined);
     if (failure) return failure;
     write([...others, b]);

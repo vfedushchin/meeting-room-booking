@@ -132,7 +132,17 @@ export const suggest = (
 export function alternatives(wanted: Span, free: Span[]) {
   const size = lengthOf(wanted);
   if (!validDuration(size)) return [];
-  const nearest = free
+  // A conflict response can leave the refreshed schedule unchanged (as in the
+  // demo). Suggest other intervals without creating a placeholder booking.
+  const candidates = free.flatMap((gap) =>
+    containsInterval(gap, wanted)
+      ? [
+          { start: gap.start, end: wanted.start },
+          { start: wanted.end, end: gap.end },
+        ]
+      : [gap],
+  );
+  const nearest = candidates
     .filter((gap) => lengthOf(gap) >= size)
     .map((gap) => Math.max(gap.start, Math.min(wanted.start, gap.end - size)));
   return nearest

@@ -1,5 +1,5 @@
 import * as Dialog from "@radix-ui/react-dialog";
-import { Clock3, Trash2 } from "lucide-react";
+import { CircleDashed, Clock3, Trash2 } from "lucide-react";
 import styles from "./BookingDialog.module.css";
 import {
   bookingDuration,
@@ -36,6 +36,7 @@ export function BookingForm({
     readonly,
     original,
     busy,
+    saving,
     stale,
     register,
     accessibility,
@@ -167,7 +168,10 @@ export function BookingForm({
             type="submit"
             disabled={busy || !model.available}
           >
-            {busy ? "Saving…" : original ? "Save changes" : "Create booking"}
+            {saving && (
+              <CircleDashed className={styles.savingIcon} aria-hidden="true" />
+            )}
+            {saving ? "Saving…" : original ? "Save changes" : "Create booking"}
           </button>
         )}
       </footer>

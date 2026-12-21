@@ -12,11 +12,24 @@ it("refreshes a conflict, persists changes and resets only demo data", async () 
   const draft = { date: "2026-12-21", start: "15:00", end: "15:45" };
   const path = "bookings?date=" + draft.date;
   localStorage.setItem("other", "keep");
-  await expect(save(draft)).rejects.toMatchObject({ code: "BOOKING_CONFLICT" });
-  expect(await request(path)).toHaveLength(5);
-  const b = await save({ ...draft, date: "2026-12-23" });
+  const before = await request(path);
+  await expect(save(draft)).rejects.toMatchObject({
+    code: "BOOKING_CONFLICT",
+    message: "Simulated booking conflict. Choose another interval.",
+  });
+  expect(await request(path)).toEqual(before);
+
+  const b = await save(draft);
+  expect(await request(path)).toContainEqual(b);
+  await expect(
+    save({ ...draft, start: "14:30", end: "15:00" }, b.id),
+  ).rejects.toMatchObject({
+    code: "BOOKING_CONFLICT",
+    message: "Another booking overlaps this time.",
+  });
+  expect(await request(path)).toContainEqual(b);
   await save({ ...draft, start: "17:00", end: "18:00" }, b.id);
-  expect(await request(path)).toHaveLength(6);
+  expect(await request(path)).toHaveLength(5);
   await remove(b.id);
   await expect(remove(b.id)).rejects.toMatchObject({
     code: "BOOKING_NOT_FOUND",

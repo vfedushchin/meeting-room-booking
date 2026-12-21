@@ -10,7 +10,7 @@ export const demoScenarios: Record<DemoMode, { title: string; steps: string }> =
     conflict: {
       title: "Booking conflict",
       steps:
-        "Select New booking, enter a title and choose Create booking. Another meeting takes that time (409). Your draft stays open. Choose a free time and submit again.",
+        "Select New booking, enter a title and choose Create booking. The app simulates a conflict (409) without adding a booking. Your draft stays open. Choose a free time and submit again.",
     },
     "load-error": {
       title: "Loading error",

@@ -156,7 +156,22 @@
   justify-content: center;
   background: var(--light);
   color: var(--blue);
+  border: 1px dashed var(--blue);
   border-radius: 8px;
+}
+.proposal > svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.proposalCopy {
+  display: grid;
+  justify-items: center;
+  line-height: 1.2;
+  gap: 2px;
+}
+.proposalCopy small {
+  font-size: 12px;
 }
 .offers {
   display: grid;
@@ -237,20 +252,22 @@
     flex: none;
   }
 }
-.proposal {
-  pointer-events: auto;
-  border: 1px solid var(--blue);
-  box-shadow: inset 3px 0 var(--blue);
-}
 .proposal:hover:not(:disabled) {
   background: #e0e7ff;
 }
 .offers [aria-pressed="true"] {
   background: var(--light);
   border-color: var(--blue);
+  border-style: dashed;
 }
+@media (max-width: 767px) {
+  .offers [aria-pressed="true"] small {
+    font-size: 12px;
+  }
+}
+.proposalCopy small,
 .offers [aria-pressed="true"] small {
-  color: var(--blue);
+  color: #92400e;
 }
 .gap.selected span:not(.gapPreview) {
   opacity: 0;

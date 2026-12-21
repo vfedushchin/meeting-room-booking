@@ -23,8 +23,19 @@ test("Quick schedule persists, syncs between tabs and releases deleted time", as
   }
   if (info.project.name === "320") await slot.tap();
   else await slot.press("Enter");
-  const preview = page.getByText(/15:00 – 16:00 · Book room/);
+  const preview = page.getByRole("button", {
+    name: /15:00 – 16:00 · Book room/,
+  });
+  const pending = preview.getByText("Not booked yet", { exact: true });
   await expect(preview).toBeInViewport();
+  await expect(preview).toHaveCSS("border-top-style", "dashed");
+  await expect(pending).toBeVisible();
+  await expect(pending).toHaveCSS("color", "rgb(146, 64, 14)");
+  const quickPending = page
+    .getByRole("button", { name: /not booked yet/i, pressed: true })
+    .getByText("Not booked yet", { exact: true });
+  await expect(quickPending).toBeVisible();
+  await expect(quickPending).toHaveCSS("color", "rgb(146, 64, 14)");
   await preview.press("Enter");
   await page.getByLabel("Meeting title").fill("After lunch");
   await page.getByRole("button", { name: "45 min", exact: true }).click();
@@ -32,6 +43,8 @@ test("Quick schedule persists, syncs between tabs and releases deleted time", as
     .getByRole("button", { name: "Create booking", exact: true })
     .click();
   await expect(page.getByText("15:45 – 16:15", { exact: true })).toBeVisible();
+  await expect(pending).toHaveCount(0);
+  await expect(page.getByText("After lunch", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText("After lunch")).toBeVisible();
   const other = await context.newPage();
@@ -50,7 +63,7 @@ test("conflict retains title and allows a retry", async ({ page }) => {
   await page
     .getByRole("button", { name: "Create booking", exact: true })
     .click();
-  await expect(page.getByText(/just booked/)).toBeVisible();
+  await expect(page.getByText(/Simulated booking conflict/)).toBeVisible();
   await expect(page.getByLabel("Meeting title")).toHaveValue("Review notes");
   await page.getByText("13:00 – 14:00", { exact: true }).click();
   await page
@@ -102,7 +115,16 @@ test("hover previews only the booking under the pointer", async ({ page }) => {
   await expect(hint).toHaveText("Book 13:00 – 13:30");
   await expect(hint).toHaveCSS("height", "48px");
   await gap.click({ position: { x, y: 288 } });
-  await expect(page.getByText("13:00 – 13:30 · Book room")).toBeVisible();
+  const proposal = page.getByRole("button", {
+    name: /13:00 – 13:30 · Book room/,
+  });
+  await expect(proposal.getByText("Not booked yet")).toBeVisible();
+  expect(
+    await proposal.evaluate(
+      (el) =>
+        el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth,
+    ),
+  ).toBe(true);
 });
 
 test("hover previews stay readable beside a selected booking", async ({
@@ -111,7 +133,9 @@ test("hover previews stay readable beside a selected booking", async ({
   await page.goto("./?date=2026-12-22");
   const gap = page.getByTestId("free-interval").nth(1);
   await gap.click({ position: { x: 24, y: 72 } });
-  const chosen = page.getByText("10:45 – 11:45 · Book room");
+  const chosen = page.getByRole("button", {
+    name: /10:45 – 11:45 · Book room/,
+  });
   await expect(chosen).toBeVisible();
   for (const y of [24, 48, 68]) {
     await gap.hover({ position: { x: 24, y } });

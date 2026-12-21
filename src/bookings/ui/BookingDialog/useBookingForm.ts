@@ -157,6 +157,7 @@ export function useBookingForm({ item, day, now, close }: BookingProps) {
     startedInPast: !!original && status(original, now) === "Past",
     stale,
     busy,
+    saving: mutation.saving,
     isDirty,
     available,
     query,

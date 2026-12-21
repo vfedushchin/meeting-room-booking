@@ -52,7 +52,7 @@ for (const resetLink of ["Roomly home", "Exit demo"]) {
       .first()
       .click();
     await expect(
-      page.getByRole("button", { name: /free/, pressed: true }),
+      page.getByRole("button", { name: /not booked yet/i, pressed: true }),
     ).toBeVisible();
     const documentHandle = await page.evaluateHandle(() => document);
     await page.getByRole("link", { name: resetLink }).click();
@@ -71,7 +71,7 @@ for (const resetLink of ["Roomly home", "Exit demo"]) {
     );
     await expect(page).toHaveURL(baseURL!);
     await expect(
-      page.getByRole("button", { name: /free/, pressed: true }),
+      page.getByRole("button", { name: /not booked yet/i, pressed: true }),
     ).toHaveCount(0);
 
     // The next write must succeed on the first try, not use the old demo handler.
@@ -159,8 +159,17 @@ test("slow demo explains the delay while loading and submitting", async ({
     });
     return { observer, seen };
   });
-  await page.getByRole("button", { name: "Create booking" }).click();
-  await expect(page.getByText("Saving…")).toBeDisabled();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const submit = dialog.getByRole("button", { name: "Create booking" });
+  await expect(submit.locator("svg")).toHaveCount(0);
+  await submit.click();
+  const saving = dialog.getByRole("button", { name: "Saving…" });
+  await expect(saving).toBeDisabled();
+  const icon = saving.locator("svg");
+  await expect(icon).toHaveCSS("animation-duration", "1.8s");
+  await expect(icon).toHaveCSS("animation-iteration-count", "infinite");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(icon).toHaveCSS("animation-name", "none");
   await expect(page.getByText("Untitled meeting", { exact: true })).toBeVisible(
     { timeout: 10000 },
   );
@@ -196,7 +205,7 @@ test("conflict instructions remain visible late in the day and lead to a success
   await page.getByLabel("Meeting title").fill("Rescheduled");
   const submit = page.getByRole("button", { name: "Create booking" });
   await submit.click();
-  await expect(page.getByText(/just booked/)).toBeVisible();
+  await expect(page.getByText(/Simulated booking conflict/)).toBeVisible();
   await expect(page.locator("#demo-title")).toHaveCount(0);
   await expect(page).toHaveURL(/\?date=2026-12-22$/);
   await expect(page.getByLabel("Meeting title")).toHaveValue("Rescheduled");
@@ -214,6 +223,42 @@ test("conflict instructions remain visible late in the day and lead to a success
     page.getByText("After the conflict", { exact: true }),
   ).toBeVisible();
 });
+for (const [mode, failure] of [
+  ["conflict", /Simulated booking conflict/],
+  ["save-error", /Could not save/],
+] as const) {
+  test(`${mode} leaves no booking after a rejected create and page reload`, async ({
+    page,
+  }) => {
+    await page.goto(`./?date=2026-12-25&demo=${mode}`);
+    const empty = page.getByText("No bookings yet. Choose a time below.");
+    await expect(empty).toBeVisible();
+    const storedBookings = () =>
+      page.evaluate(() => localStorage.getItem("roomly.bookings.v1"));
+    const before = await storedBookings();
+
+    await page.getByRole("button", { name: "New booking" }).click();
+    const title = page.getByLabel("Meeting title");
+    await title.fill("Rejected booking");
+    await page.getByRole("button", { name: "Create booking" }).click();
+    await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+      failure,
+    );
+    await expect(title).toHaveValue("Rejected booking");
+    expect(await storedBookings()).toBe(before);
+
+    await page.reload();
+    await expect(empty).toBeVisible();
+    await expect(
+      page.getByText("Rejected booking", { exact: true }),
+    ).toHaveCount(0);
+    await expect(page.getByText("Team meeting", { exact: true })).toHaveCount(
+      0,
+    );
+    expect(await storedBookings()).toBe(before);
+  });
+}
+
 test("the demo options open every scenario on the selected date", async ({
   page,
 }) => {

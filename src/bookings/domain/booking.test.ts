@@ -95,3 +95,12 @@ it("offers the closest fitting start per distinct gap", () => {
     { start: 960, end: 990 },
   ]);
 });
+
+it("offers non-overlapping alternatives when a rejected interval remains free", () => {
+  expect(
+    alternatives({ start: 600, end: 660 }, [{ start: 540, end: 780 }]),
+  ).toEqual([
+    { start: 540, end: 600 },
+    { start: 660, end: 720 },
+  ]);
+});

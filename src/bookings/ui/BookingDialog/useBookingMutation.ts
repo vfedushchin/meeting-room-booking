@@ -49,6 +49,7 @@ export function useBookingMutation(
     submit,
     reset: mutation.reset,
     busy: mutation.isPending,
+    saving: mutation.isPending && mutation.variables?.type === "save",
     error: classifyError(mutation.error),
   };
 }

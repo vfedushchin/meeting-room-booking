@@ -72,3 +72,18 @@
   border: 0;
   padding: 8px;
 }
+
+.savingIcon {
+  width: 15px;
+  height: 15px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .savingIcon {
+    animation: saving-spin 1.8s linear infinite;
+  }
+}
+@keyframes saving-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}

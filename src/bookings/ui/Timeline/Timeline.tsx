@@ -1,7 +1,7 @@
 import styles from "./Timeline.module.css";
 import { useEffect, useRef, useState } from "react";
 import {
-  Check,
+  CircleDashed,
   Layers,
   Users,
   PenTool,
@@ -107,8 +107,17 @@ export function Timeline({
               }
             >
               <strong>{range(gap)}</strong>
-              <small>{duration(lengthOf(gap))} free</small>
-              {matches(gap) ? <Check /> : <ArrowUpRight />}
+              {matches(gap) ? (
+                <>
+                  <small>Not booked yet</small>
+                  <CircleDashed aria-hidden="true" />
+                </>
+              ) : (
+                <>
+                  <small>{duration(lengthOf(gap))} free</small>
+                  <ArrowUpRight aria-hidden="true" />
+                </>
+              )}
             </button>
           ))}
         </div>
@@ -242,8 +251,11 @@ export function Timeline({
               style={position(selected, 2)}
               onClick={() => open(selected)}
             >
-              <Check />
-              {range(selected)} · Book room
+              <CircleDashed aria-hidden="true" />
+              <span className={styles.proposalCopy}>
+                <span>{range(selected)} · Book room</span>
+                <small>Not booked yet</small>
+              </span>
             </button>
           )}
           {active && (

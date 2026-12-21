@@ -61,7 +61,7 @@ it("books 45 minutes from Quick schedule, leaves 30 and supports deletion", asyn
 it("keeps a conflicting draft and retries with another 45-minute opening", async () => {
   server.use(...handlers("conflict", () => new Date(), 0));
   await propose();
-  await screen.findByText(/just booked/);
+  await screen.findByText(/Simulated booking conflict/);
   expect(screen.getByPlaceholderText("Untitled meeting")).toHaveValue(
     "After lunch",
   );
@@ -270,7 +270,7 @@ it("withholds stale choices after a conflict until retry succeeds", async () => 
   server.use(...handlers("conflict", () => new Date(), 0));
   await draftBeforeRefreshFailure();
   const retry = await screen.findByText(/Unable to load schedule. Retry/);
-  await screen.findByText(/just booked/);
+  await screen.findByText(/Simulated booking conflict/);
   expect(screen.queryByText("Available alternatives")).toBeNull();
   expect(screen.queryByLabelText("Available starts")).toBeNull();
   expect(screen.getByLabelText("Meeting title")).toHaveValue("Review draft");
