@@ -78,6 +78,6 @@ Use Tab and Enter to choose an interval, open the form and save. Escape dismisse
 
 ## Time and AI use
 
-**Total time spent on the assignment: 4 hours.**
+**Total time spent on the assignment: 4.5 hours.**
 
 Codex assisted with requirements, UI exploration, implementation, testing and review. [AI conversation](AI-CHAT.md) contains the original assignment and prototype exchanges through the review, with privacy-sensitive paths removed.
