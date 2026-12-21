@@ -42,8 +42,26 @@
   justify-content: end;
   gap: 12px;
 }
-.tools small {
-  margin-right: 12px;
+.localClock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-end: 12px;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.localClock svg {
+  width: 16px;
+  height: 16px;
+}
+.localClock small,
+.localClock time {
+  display: block;
+  line-height: 1.25;
+}
+.localClock time {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .tools button[aria-label] {
   border: 0;
@@ -201,8 +219,15 @@ main.wrap section {
   .calendar,
   .info,
   .stats,
-  .tools small {
+  .localClock svg {
     display: none;
+  }
+  .localClock {
+    margin-inline-end: 0;
+  }
+  .localClock small,
+  .localClock time {
+    font-size: 11px;
   }
   .header .wrap {
     height: 58px;
@@ -224,6 +249,7 @@ main.wrap section {
   }
   .tools {
     margin: 0;
+    gap: 4px;
   }
   .datebar {
     flex-wrap: wrap;

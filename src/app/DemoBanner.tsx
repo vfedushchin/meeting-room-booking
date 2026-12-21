@@ -1,3 +1,4 @@
+import type { MouseEventHandler } from "react";
 import { FlaskConical } from "lucide-react";
 import { slowDelayMs, type DemoMode } from "../shared/lib/demo";
 import styles from "./DemoBanner.module.css";
@@ -27,22 +28,21 @@ export const demoScenarios: Record<DemoMode, { title: string; steps: string }> =
 
 type Props = {
   mode: DemoMode;
-  day: string;
+  onExit: MouseEventHandler<HTMLAnchorElement>;
   unavailable: boolean;
   onChangeDay?: () => void;
 };
-export function DemoBanner({ mode, day, unavailable, onChangeDay }: Props) {
+export function DemoBanner({ mode, unavailable, onExit, onChangeDay }: Props) {
   const { title, steps } = demoScenarios[mode];
-  const exit = new URL(location.href);
-  exit.searchParams.delete("demo");
-  exit.searchParams.set("date", day);
   const needsBooking = mode === "conflict" || mode === "save-error";
   return (
     <section className={styles.banner} aria-labelledby="demo-title">
       <div className={styles.heading}>
         <FlaskConical aria-hidden="true" />
         <h2 id="demo-title">Demo mode · {title}</h2>
-        <a href={exit.href}>Exit demo</a>
+        <a href={import.meta.env.BASE_URL} onClick={onExit}>
+          Exit demo
+        </a>
       </div>
       {unavailable && needsBooking && (
         <div className={styles.hint}>

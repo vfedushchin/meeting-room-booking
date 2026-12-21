@@ -56,6 +56,19 @@ function demoLink(mode: (typeof demoModes)[number], day: string) {
   url.searchParams.set("date", day);
   return url.href;
 }
+function LocalClock() {
+  const now = useNow(1000);
+  const localTime = format(now, "HH:mm:ss");
+  return (
+    <div className={styles.localClock}>
+      <Globe2 aria-hidden="true" />
+      <div>
+        <small>Local time</small>
+        <time dateTime={localTime}>{localTime}</time>
+      </div>
+    </div>
+  );
+}
 function Summary({ events }: { events: Booking[] }) {
   const booked = events.reduce((sum, b) => sum + lengthOf(span(b)), 0);
   return (
@@ -189,10 +202,7 @@ export function App({ exitDemo }: { exitDemo?: () => void }) {
           </a>
           <strong className={styles.roomName}>Boardroom A</strong>
           <div className={styles.tools}>
-            <small>
-              <Globe2 />
-              Local time
-            </small>
+            <LocalClock />
             <button
               className={`primary ${styles.create}`}
               disabled={!proposedBooking}
@@ -238,7 +248,7 @@ export function App({ exitDemo }: { exitDemo?: () => void }) {
         <div className={styles.wrap}>
           <DemoBanner
             mode={demo}
-            day={day}
+            onExit={goHome}
             unavailable={!!events && !query.isError && !proposedBooking}
             onChangeDay={next ? () => go(next) : undefined}
           />

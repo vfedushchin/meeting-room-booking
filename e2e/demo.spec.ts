@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date(2026, 11, 21, 17, 55));
 });
-test("a past save-error link guides users to a bookable date, retry and exit", async ({
+test("a past save-error link guides users to a bookable date and retry", async ({
   page,
 }) => {
   await page.goto("./?demo=save-error&date=2026-09-19");
@@ -13,7 +13,6 @@ test("a past save-error link guides users to a bookable date, retry and exit", a
   const create = page.getByRole("button", { name: "New booking" });
   await expect(create).toBeEnabled();
   await expect(page).toHaveURL(/demo=save-error/);
-  const date = new URL(page.url()).searchParams.get("date");
   await create.click();
   const title = page.getByLabel("Meeting title");
   await title.fill("Demo booking");
@@ -23,63 +22,61 @@ test("a past save-error link guides users to a bookable date, retry and exit", a
   await expect(title).toHaveValue("Demo booking");
   await submit.click();
   await expect(page.getByText("Demo booking", { exact: true })).toBeVisible();
-  await banner.getByRole("link", { name: "Exit demo" }).click();
-  await expect(page.getByText("Demo booking", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Demo mode ·/)).toHaveCount(0);
-  const params = new URL(page.url()).searchParams;
-  expect(params.get("date")).toBe(date);
-  expect(params.has("demo")).toBe(false);
 });
-test("the Roomly logo resets to today without a reload and keeps bookings", async ({
-  page,
-  baseURL,
-}) => {
-  await page.clock.setFixedTime(new Date(2026, 11, 21, 10, 20));
-  await page.goto("./");
-  await page.getByRole("button", { name: "New booking" }).click();
-  await page.getByLabel("Meeting title").fill("Keep this booking");
-  await page.getByRole("button", { name: "Create booking" }).click();
-  await expect(
-    page.getByText("Keep this booking", { exact: true }),
-  ).toBeVisible();
+for (const resetLink of ["Roomly home", "Exit demo"]) {
+  test(`${resetLink} resets to today without a reload and keeps bookings`, async ({
+    page,
+    baseURL,
+  }) => {
+    await page.clock.setFixedTime(new Date(2026, 11, 21, 10, 20));
+    await page.goto("./");
+    await page.getByRole("button", { name: "New booking" }).click();
+    await page.getByLabel("Meeting title").fill("Keep this booking");
+    await page.getByRole("button", { name: "Create booking" }).click();
+    await expect(
+      page.getByText("Keep this booking", { exact: true }),
+    ).toBeVisible();
 
-  await page.goto("./?demo=save-error&date=2026-12-22&extra=1#schedule");
-  await expect(page.getByRole("region", { name: /Demo mode/ })).toBeVisible();
-  await page
-    .getByRole("button", { name: /free/, pressed: false })
-    .first()
-    .click();
-  await expect(
-    page.getByRole("button", { name: /free/, pressed: true }),
-  ).toBeVisible();
-  const documentHandle = await page.evaluateHandle(() => document);
-  await page.getByRole("link", { name: "Roomly home" }).click();
-  expect(await documentHandle.evaluate((before) => before === document)).toBe(
-    true,
-  );
+    await page.goto("./?demo=save-error&date=2026-12-22&extra=1#schedule");
+    await expect(page.getByRole("region", { name: /Demo mode/ })).toBeVisible();
+    await page
+      .getByRole("button", { name: /free/, pressed: false })
+      .first()
+      .click();
+    await expect(
+      page.getByRole("button", { name: /free/, pressed: true }),
+    ).toBeVisible();
+    const documentHandle = await page.evaluateHandle(() => document);
+    await page.getByRole("link", { name: resetLink }).click();
+    expect(await documentHandle.evaluate((before) => before === document)).toBe(
+      true,
+    );
 
-  await expect(
-    page.getByText("Monday, December 21", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByText("Keep this booking", { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole("region", { name: /Demo mode/ })).toHaveCount(0);
-  await expect(page).toHaveURL(baseURL!);
-  await expect(
-    page.getByRole("button", { name: /free/, pressed: true }),
-  ).toHaveCount(0);
+    await expect(
+      page.getByText("Monday, December 21", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Keep this booking", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByRole("region", { name: /Demo mode/ })).toHaveCount(
+      0,
+    );
+    await expect(page).toHaveURL(baseURL!);
+    await expect(
+      page.getByRole("button", { name: /free/, pressed: true }),
+    ).toHaveCount(0);
 
-  // The next write must succeed on the first try, not use the old demo handler.
-  await page.getByRole("button", { name: "New booking" }).click();
-  await page.getByLabel("Meeting title").fill("Booking after reset");
-  await page.getByRole("button", { name: "Create booking" }).click();
-  await expect(
-    page.getByText("Booking after reset", { exact: true }),
-  ).toBeVisible();
-  await page.getByLabel("Next day").click();
-  await expect(page).toHaveURL(/\?date=2026-12-22$/);
-});
+    // The next write must succeed on the first try, not use the old demo handler.
+    await page.getByRole("button", { name: "New booking" }).click();
+    await page.getByLabel("Meeting title").fill("Booking after reset");
+    await page.getByRole("button", { name: "Create booking" }).click();
+    await expect(
+      page.getByText("Booking after reset", { exact: true }),
+    ).toBeVisible();
+    await page.getByLabel("Next day").click();
+    await expect(page).toHaveURL(/\?date=2026-12-22$/);
+  });
+}
 test("loading error explains Retry and does not repeat on navigation", async ({
   page,
 }) => {
