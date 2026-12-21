@@ -76,6 +76,6 @@ Use Tab and Enter to choose an interval, open the form and save. Escape dismisse
 
 ## Time and AI use
 
-The recorded Codex turns from the requirements interview through the pre-merge review totaled about 38 minutes, including the design session, implementation, testing and CI waits. The first review-fix session added about 5 minutes. These are measured turn durations, excluding idle gaps between turns, the final documentation and CI rerun, and any independent human work. No separate manual time log was kept.
+**Total time spent on the assignment: 4 hours.**
 
 Codex assisted with requirements, UI exploration, implementation, testing and review. [AI conversation](AI-CHAT.md) contains the original assignment and prototype exchanges through the review, with privacy-sensitive paths removed.
