@@ -9,7 +9,8 @@ export default defineConfig({
   })),
   webServer: {
     command:
-      "npm run build && npm run preview -- --host 127.0.0.1 --port 5197 --strictPort",
+      (process.env.ROOMLY_PREBUILT === "1" ? "" : "npm run build && ") +
+      "npm run preview -- --host 127.0.0.1 --port 5197 --strictPort",
     url: baseURL,
     env: { VITE_BASE_PATH: "/meeting-room-booking/" },
   },

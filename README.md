@@ -68,7 +68,7 @@ Use Tab and Enter to choose an interval, open the form and save. Escape dismisse
 - `npm test` runs the domain, HTTP and React integration suites.
 - `npx playwright install chromium` then `npm run test:e2e` builds under `/meeting-room-booking/` and runs production preview on port 5197 at widths 320, 800 and 1280. To use installed Chrome, run `PW_CHANNEL=chrome npm run test:e2e`.
 - `npm run build` and `npm run preview` build and serve the root path locally.
-- [CI](.github/workflows/ci.yml) checks pushes and pull requests. The Pages deployment job runs only on a successful push to main. Select GitHub Actions as the Pages source. Public deployment and live verification remain pending.
+- [CI](.github/workflows/ci.yml) checks pushes and pull requests. CI builds with the Pages base path and runs Playwright against that same build. Pushes package the tested `dist` directory as a Pages artifact. Only successful pushes to `main` can deploy to the [Pages URL](https://vfedushchin.github.io/meeting-room-booking/). The Pages source is GitHub Actions.
 
 ## Time and AI use
 
