@@ -22,8 +22,8 @@ import {
   time,
   type Booking,
   type Span,
-} from "../domain/booking";
-import { duration, range, meetingTitle } from "./display";
+} from "../../domain/booking";
+import { duration, range, meetingTitle } from "../display";
 
 type Props = {
   day: string;

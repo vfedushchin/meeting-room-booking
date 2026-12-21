@@ -1,89 +1,22 @@
-.tools,
-.logo,
 .controls {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.header {
-  background: white;
-  border-bottom: 1px solid var(--line);
-}
-.wrap {
-  width: min(1184px, 94%);
-  margin: auto;
-}
-.header .wrap {
-  height: 76px;
-}
-.logo {
-  color: inherit;
-  text-decoration: none;
-  font-size: 25px;
-  font-weight: 760;
-  letter-spacing: -1.3px;
-  gap: 10px;
-}
-.logo i {
-  background: var(--blue);
-  color: white;
-  width: 35px;
-  height: 35px;
-  border-radius: 10px;
-  box-shadow: inset 0 -3px 5px #312e8144;
-}
-.logo svg {
-  width: 23px;
-  height: 23px;
-  stroke-width: 2.2;
-}
-.tools {
-  margin-left: auto;
-  justify-content: end;
-  gap: 12px;
-}
-.localClock {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-inline-end: 12px;
-  white-space: nowrap;
-  color: var(--ink);
-}
-.localClock svg {
-  width: 16px;
-  height: 16px;
-}
-.localClock small,
-.localClock time {
-  display: block;
-  line-height: 1.25;
-}
-.localClock time {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.tools button[aria-label] {
-  border: 0;
-  padding: 8px;
-}
-.roomName {
-  display: none;
-}
-main.wrap {
+.content {
   display: grid;
   grid-template-columns: 296px minmax(0, 1fr);
   gap: 28px;
   padding: 32px 0 48px;
 }
-main.wrap aside,
-main.wrap article {
+.content aside,
+.content article {
   display: flex;
   flex-direction: column;
   gap: 18px;
   min-width: 0;
 }
-main.wrap section {
+.content section {
   border: 1px solid var(--line);
   border-radius: 12px;
   background: white;
@@ -196,7 +129,7 @@ main.wrap section {
   background: repeating-linear-gradient(white 0 40px, #eef2ff 40px 120px);
 }
 @media (max-width: 1023px) {
-  main.wrap {
+  .content {
     gap: 14px;
     grid-template-columns: 252px minmax(0, 1fr);
   }
@@ -209,47 +142,17 @@ main.wrap section {
   }
 }
 @media (max-width: 767px) {
-  main.wrap {
+  .content {
     display: block;
     padding: 16px 0 156px;
   }
-  main.wrap aside {
+  .content aside {
     display: contents;
   }
   .calendar,
   .info,
-  .stats,
-  .localClock svg {
+  .stats {
     display: none;
-  }
-  .localClock {
-    margin-inline-end: 0;
-  }
-  .localClock small,
-  .localClock time {
-    font-size: 11px;
-  }
-  .header .wrap {
-    height: 58px;
-  }
-  .logo {
-    font-size: 20px;
-    gap: 6px;
-  }
-  .logo i {
-    width: 30px;
-    height: 30px;
-  }
-  .roomName {
-    display: block;
-    margin: 0 0 0 auto;
-    border: none;
-    padding: 0;
-    font-size: 14px;
-  }
-  .tools {
-    margin: 0;
-    gap: 4px;
   }
   .datebar {
     flex-wrap: wrap;
@@ -277,14 +180,6 @@ main.wrap section {
   .controls button:last-child {
     margin-left: -5px;
   }
-  .create {
-    position: fixed;
-    bottom: max(16px, env(safe-area-inset-bottom));
-    left: 3%;
-    width: 94%;
-    z-index: 3;
-    box-shadow: 0 0 0 12px #f8fafc;
-  }
 }
 :global(.rdp-root) :global(.rdp-nav) {
   gap: 0;
@@ -304,48 +199,6 @@ main.wrap section {
   .date svg {
     display: block;
   }
-}
-.popover {
-  background: white;
-  border: 1px solid var(--line);
-  padding: 12px;
-  border-radius: 12px;
-  box-shadow: 0 6px 30px #0f172a22;
-  z-index: 5;
-}
-.popover button {
-  max-width: 100%;
-}
-.demoMenu {
-  display: grid;
-  gap: 4px;
-  min-width: 176px;
-}
-.demoMenu a {
-  display: flex;
-  align-items: center;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 8px;
-  color: inherit;
-  font-weight: 550;
-  text-decoration: none;
-}
-.demoMenu a:hover {
-  background: #f1f5f9;
-}
-.demoMenu a[aria-current="true"] {
-  background: var(--light);
-  color: var(--blue);
-}
-.demoMenu hr {
-  width: 100%;
-  border: 0;
-  border-top: 1px solid var(--line);
-  margin: 4px 0;
-}
-.demoMenu button {
-  justify-content: flex-start;
 }
 .message {
   padding: 16px;

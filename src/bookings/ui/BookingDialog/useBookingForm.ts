@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
-import { schedule } from "../api/queries";
+import { schedule } from "../../api/queries";
 import { useBookingMutation } from "./useBookingMutation";
 import {
   alternatives,
@@ -20,7 +20,7 @@ import {
   type Booking,
   type Draft,
   type Span,
-} from "../domain/booking";
+} from "../../domain/booking";
 
 export type BookingProps = {
   item: Booking | Span;

@@ -165,3 +165,31 @@ test("normal and unrecognized links show no demo banner", async ({ page }) => {
     await expect(page.getByText(/Demo mode ·/)).toHaveCount(0);
   }
 });
+
+test("resetting demo data from the header requires confirmation", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 21, 10, 20));
+  await page.goto("./");
+  await page.getByRole("button", { name: "New booking" }).click();
+  await page.getByLabel("Meeting title").fill("Keep until reset");
+  await page.getByRole("button", { name: "Create booking" }).click();
+  const booking = page.getByText("Keep until reset", { exact: true });
+  await expect(booking).toBeVisible();
+
+  const options = page.getByRole("button", { name: "Demo options" });
+  const reset = page.getByRole("button", { name: "Reset demo data" });
+  const dialog = page.getByRole("alertdialog", { name: "Reset demo data?" });
+  await options.click();
+  await reset.click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(booking).toBeVisible();
+
+  await options.click();
+  await reset.click();
+  await dialog.getByRole("button", { name: "Reset", exact: true }).click();
+  await expect(
+    page.getByText("Demo data reset", { exact: true }),
+  ).toBeVisible();
+  await expect(booking).toHaveCount(0);
+});

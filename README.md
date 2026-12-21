@@ -49,6 +49,8 @@ Reloading re-arms a one-shot demo. The competing booking remains in storage unti
 
 React and Vite serve a single screen. The URL owns the selected date. TanStack Query caches schedules. React Hook Form and Zod handle input, and pure [domain functions](src/bookings/domain/booking.ts) evaluate the rules with an explicit clock. The form and mock server each check their own current schedule. Writes refresh queries after server confirmation.
 
+The UI keeps component-specific files together: [AppHeader](src/app/AppHeader), [DemoBanner](src/app/DemoBanner), [BookingDialog](src/bookings/ui/BookingDialog) (including its form, alternatives, and hooks), and [Timeline](src/bookings/ui/Timeline). Shared dialog UI lives in [shared/ui/dialog](src/shared/ui/dialog).
+
 The [fetch client](src/bookings/api/bookings.ts) uses these routes relative to the application base.
 
 | Method | Path                                                                         | Success            |

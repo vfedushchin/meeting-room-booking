@@ -1,5 +1,5 @@
-import { time, type Span } from "../domain/booking";
-import { range } from "./display";
+import { time, type Span } from "../../domain/booking";
+import { range } from "../display";
 import styles from "./BookingDialog.module.css";
 export function BookingAlternatives({
   options,

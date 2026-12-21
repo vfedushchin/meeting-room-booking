@@ -6,9 +6,9 @@ import {
   shortcutStep,
   time,
   type Span,
-} from "../domain/booking";
-import { duration, meetingTitle } from "./display";
-import type { useBookingForm } from "../hooks/useBookingForm";
+} from "../../domain/booking";
+import { duration, meetingTitle } from "../display";
+import type { useBookingForm } from "./useBookingForm";
 import { BookingAlternatives } from "./BookingAlternatives";
 function starts(free: Span[]) {
   const all = new Set<number>();

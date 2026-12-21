@@ -1,20 +1,11 @@
-import { BookingDialog } from "../bookings/ui/BookingDialog";
+import { BookingDialog } from "../bookings/ui/BookingDialog/BookingDialog";
 import { useState, useEffect, useRef, type MouseEvent } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { DayPicker } from "react-day-picker";
 import { format, parseISO } from "date-fns";
 import * as Popover from "@radix-ui/react-popover";
 import { toast, Toaster } from "sonner";
-import {
-  Globe2,
-  CalendarCheck2,
-  Plus,
-  Ellipsis,
-  Clock3,
-  ChevronLeft,
-  ChevronRight,
-  CalendarDays,
-} from "lucide-react";
+import { Clock3, ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
 import { schedule, refreshSchedules } from "../bookings/api/queries";
 import { reset } from "../bookings/api/bookings";
 import {
@@ -32,41 +23,24 @@ import {
   type Booking,
   type Span,
 } from "../bookings/domain/booking";
-import { Timeline } from "../bookings/ui/Timeline";
+import { Timeline } from "../bookings/ui/Timeline/Timeline";
 import { useNow } from "../shared/lib/useNow";
-import { Confirm } from "../shared/ui/Confirm";
+import { Confirm } from "../shared/ui/dialog/Confirm";
 import { duration, range } from "../bookings/ui/display";
 
-import { DemoBanner, demoScenarios } from "./DemoBanner";
-import { demoModes, getDemoMode } from "../shared/lib/demo";
+import { AppHeader } from "./AppHeader/AppHeader";
+import { DemoBanner } from "./DemoBanner/DemoBanner";
+import { getDemoMode } from "../shared/lib/demo";
 import room from "./room.svg";
 import "react-day-picker/style.css";
 import "./styles.css";
 import styles from "./App.module.css";
+import layout from "./layout.module.css";
 
 function currentDay() {
   return (
     dateSchema.safeParse(new URLSearchParams(location.search).get("date"))
       .data ?? dayOf(new Date())
-  );
-}
-function demoLink(mode: (typeof demoModes)[number], day: string) {
-  const url = new URL(location.href);
-  url.searchParams.set("demo", mode);
-  url.searchParams.set("date", day);
-  return url.href;
-}
-function LocalClock() {
-  const now = useNow(1000);
-  const localTime = format(now, "HH:mm:ss");
-  return (
-    <div className={styles.localClock}>
-      <Globe2 aria-hidden="true" />
-      <div>
-        <small>Local time</small>
-        <time dateTime={localTime}>{localTime}</time>
-      </div>
-    </div>
   );
 }
 function Summary({ events }: { events: Booking[] }) {
@@ -187,65 +161,19 @@ export function App({ exitDemo }: { exitDemo?: () => void }) {
   );
   return (
     <>
-      <header className={styles.header}>
-        <div className={`${styles.wrap} row`}>
-          <a
-            className={styles.logo}
-            href={import.meta.env.BASE_URL}
-            aria-label="Roomly home"
-            onClick={goHome}
-          >
-            <i aria-hidden="true">
-              <CalendarCheck2 />
-            </i>
-            Roomly
-          </a>
-          <strong className={styles.roomName}>Boardroom A</strong>
-          <div className={styles.tools}>
-            <LocalClock />
-            <button
-              className={`primary ${styles.create}`}
-              disabled={!proposedBooking}
-              onClick={() => proposedBooking && open(proposedBooking)}
-            >
-              <Plus />
-              {chosen ? "Book " + range(chosen) : "New booking"}
-            </button>
-            <Popover.Root open={demoOptions} onOpenChange={setDemoOptions}>
-              <Popover.Trigger aria-label="Demo options">
-                <Ellipsis />
-              </Popover.Trigger>
-              <Popover.Portal>
-                <Popover.Content
-                  className={`${styles.popover} ${styles.demoMenu}`}
-                  align="end"
-                  collisionPadding={8}
-                  aria-label="Demo options"
-                >
-                  {demoModes.map((mode) => (
-                    <a
-                      key={mode}
-                      href={demoLink(mode, day)}
-                      aria-current={demo === mode ? "true" : undefined}
-                    >
-                      {demoScenarios[mode].title}
-                    </a>
-                  ))}
-                  <hr />
-                  <Popover.Close
-                    disabled={restore.isPending}
-                    onClick={() => setConfirm(true)}
-                  >
-                    Reset demo data
-                  </Popover.Close>
-                </Popover.Content>
-              </Popover.Portal>
-            </Popover.Root>
-          </div>
-        </div>
-      </header>
+      <AppHeader
+        day={day}
+        demo={demo}
+        demoOptionsOpen={demoOptions}
+        onDemoOptionsOpenChange={setDemoOptions}
+        onHome={goHome}
+        onNewBooking={proposedBooking ? () => open(proposedBooking) : undefined}
+        selectedTime={chosen ? range(chosen) : undefined}
+        resetPending={restore.isPending}
+        onRequestReset={() => setConfirm(true)}
+      />
       {demo && (
-        <div className={styles.wrap}>
+        <div className={layout.wrap}>
           <DemoBanner
             mode={demo}
             onExit={goHome}
@@ -254,7 +182,7 @@ export function App({ exitDemo }: { exitDemo?: () => void }) {
           />
         </div>
       )}
-      <main className={styles.wrap}>
+      <main className={`${layout.wrap} ${styles.content}`}>
         <aside>
           <section className={styles.info}>
             <img src={room} alt="" />
@@ -279,7 +207,7 @@ export function App({ exitDemo }: { exitDemo?: () => void }) {
               <Popover.Portal>
                 <Popover.Content
                   collisionPadding={4}
-                  className={styles.popover}
+                  className={layout.popover}
                 >
                   {picker}
                 </Popover.Content>

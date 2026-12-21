@@ -1,0 +1,142 @@
+.tools,
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.header {
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+.inner {
+  height: 76px;
+}
+.logo {
+  color: inherit;
+  text-decoration: none;
+  font-size: 25px;
+  font-weight: 760;
+  letter-spacing: -1.3px;
+  gap: 10px;
+}
+.logo i {
+  background: var(--blue);
+  color: white;
+  width: 35px;
+  height: 35px;
+  border-radius: 10px;
+  box-shadow: inset 0 -3px 5px #312e8144;
+}
+.logo svg {
+  width: 23px;
+  height: 23px;
+  stroke-width: 2.2;
+}
+.tools {
+  margin-left: auto;
+  justify-content: end;
+  gap: 12px;
+}
+.localClock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-end: 12px;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.localClock svg {
+  width: 16px;
+  height: 16px;
+}
+.localClock small,
+.localClock time {
+  display: block;
+  line-height: 1.25;
+}
+.localClock time {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tools button[aria-label] {
+  border: 0;
+  padding: 8px;
+}
+.roomName {
+  display: none;
+}
+
+.demoMenu {
+  display: grid;
+  gap: 4px;
+  min-width: 176px;
+}
+.demoMenu a {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: inherit;
+  font-weight: 550;
+  text-decoration: none;
+}
+.demoMenu a:hover {
+  background: #f1f5f9;
+}
+.demoMenu a[aria-current="true"] {
+  background: var(--light);
+  color: var(--blue);
+}
+.demoMenu hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 0;
+}
+.demoMenu button {
+  justify-content: flex-start;
+}
+
+@media (max-width: 767px) {
+  .localClock svg {
+    display: none;
+  }
+  .localClock {
+    margin-inline-end: 0;
+  }
+  .localClock small,
+  .localClock time {
+    font-size: 11px;
+  }
+  .inner {
+    height: 58px;
+  }
+  .logo {
+    font-size: 20px;
+    gap: 6px;
+  }
+  .logo i {
+    width: 30px;
+    height: 30px;
+  }
+  .roomName {
+    display: block;
+    margin: 0 0 0 auto;
+    border: none;
+    padding: 0;
+    font-size: 14px;
+  }
+  .tools {
+    margin: 0;
+    gap: 4px;
+  }
+  .create {
+    position: fixed;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    left: 3%;
+    width: 94%;
+    z-index: 3;
+    box-shadow: 0 0 0 12px #f8fafc;
+  }
+}

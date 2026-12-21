@@ -1,12 +1,12 @@
-import dialog from "../../shared/ui/Dialog.module.css";
+import dialog from "../../../shared/ui/dialog/Dialog.module.css";
 import styles from "./BookingDialog.module.css";
 import { useState, type RefObject } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
-import { Confirm } from "../../shared/ui/Confirm";
-import { range, meetingTitle } from "./display";
-import { span } from "../domain/booking";
-import { useBookingForm, type BookingProps } from "../hooks/useBookingForm";
+import { Confirm } from "../../../shared/ui/dialog/Confirm";
+import { range, meetingTitle } from "../display";
+import { span } from "../../domain/booking";
+import { useBookingForm, type BookingProps } from "./useBookingForm";
 import { BookingForm } from "./BookingForm";
 export function BookingDialog(
   props: BookingProps & { fallbackFocus: RefObject<HTMLButtonElement | null> },
