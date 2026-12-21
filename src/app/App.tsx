@@ -109,6 +109,7 @@ export function App() {
   }
   useEffect(() => {
     const url = new URL(location.href);
+    if (!url.search && day === dayOf(new Date())) return;
     url.searchParams.set("date", day);
     history.replaceState(null, "", url);
   }, [day]);
@@ -139,12 +140,16 @@ export function App() {
     <>
       <header className={styles.header}>
         <div className={`${styles.wrap} row`}>
-          <div className={styles.logo}>
-            <i>
+          <a
+            className={styles.logo}
+            href={import.meta.env.BASE_URL}
+            aria-label="Roomly home"
+          >
+            <i aria-hidden="true">
               <CalendarCheck2 />
             </i>
             Roomly
-          </div>
+          </a>
           <strong className={styles.roomName}>Boardroom A</strong>
           <div className={styles.tools}>
             <small>

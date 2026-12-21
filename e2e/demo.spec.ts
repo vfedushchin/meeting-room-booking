@@ -30,6 +30,34 @@ test("a past save-error link guides users to a bookable date, retry and exit", a
   expect(params.get("date")).toBe(date);
   expect(params.has("demo")).toBe(false);
 });
+test("the Roomly logo returns to today with a clean URL and keeps bookings", async ({
+  page,
+  baseURL,
+}) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 21, 10, 20));
+  await page.goto("./");
+  await page.getByRole("button", { name: "New booking" }).click();
+  await page.getByLabel("Meeting title").fill("Keep this booking");
+  await page.getByRole("button", { name: "Create booking" }).click();
+  await expect(
+    page.getByText("Keep this booking", { exact: true }),
+  ).toBeVisible();
+
+  await page.goto("./?demo=save-error&date=2026-12-22&extra=1#schedule");
+  await expect(page.getByRole("region", { name: /Demo mode/ })).toBeVisible();
+  await page.getByRole("link", { name: "Roomly home" }).click();
+
+  await expect(
+    page.getByText("Monday, December 21", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Keep this booking", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("region", { name: /Demo mode/ })).toHaveCount(0);
+  await expect(page).toHaveURL(baseURL!);
+  await page.getByLabel("Next day").click();
+  await expect(page).toHaveURL(/\?date=2026-12-22$/);
+});
 test("loading error explains Retry and does not repeat on navigation", async ({
   page,
 }) => {
