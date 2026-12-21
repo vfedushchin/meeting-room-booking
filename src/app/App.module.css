@@ -1,4 +1,18 @@
-.room {
-  font-family: "Inter Variable", sans-serif;
-  color: #0f172a;
+.popover {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 12px;
+  border-radius: 12px;
+  box-shadow: 0 6px 30px #0f172a22;
+  z-index: 5;
+}
+.popover button {
+  max-width: 100%;
+}
+.message {
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
