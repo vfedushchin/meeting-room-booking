@@ -34,6 +34,22 @@ const position = (s: Span, inset = 0, origin = 540) => ({
   top: (s.start - origin) * pixelsPerMinute + inset,
   height: lengthOf(s) * pixelsPerMinute - 2 * inset,
 });
+// Only the visible strip is shortened. Clicking still selects the full suggestion.
+function hoverPosition(hint: Span, gap: Span, selected?: Span) {
+  if (!selected || hint.end <= selected.start || hint.start >= selected.end)
+    return position(hint, 0, gap.start);
+  const before = hint.start < selected.start;
+  const edge = before ? selected.start : selected.end;
+  const height = Math.max(
+    24,
+    (before ? edge - hint.start : hint.end - edge) * pixelsPerMinute,
+  );
+  return {
+    top: (edge - gap.start) * pixelsPerMinute - (before ? height : 0),
+    height,
+  };
+}
+
 export function Timeline({
   day,
   now,
@@ -106,10 +122,12 @@ export function Timeline({
                 g.start +
                 (e.clientY - e.currentTarget.getBoundingClientRect().top) /
                   pixelsPerMinute;
-              return Math.max(
-                g.start,
-                Math.min(g.end - 30, Math.round(n / 15) * 15),
-              );
+              let start = Math.round(n / 15) * 15;
+              if (selected && matches(g)) {
+                if (n < selected.start && start >= selected.start) start -= 15;
+                if (n >= selected.end) start = Math.max(start, selected.end);
+              }
+              return Math.max(g.start, Math.min(g.end - 30, start));
             }
             return (
               <button
@@ -127,7 +145,7 @@ export function Timeline({
               >
                 <span
                   className={hint ? "gapPreview" : undefined}
-                  style={hint ? position(hint, 0, g.start) : undefined}
+                  style={hint ? hoverPosition(hint, g, selected) : undefined}
                 >
                   <Plus />
                   {hint

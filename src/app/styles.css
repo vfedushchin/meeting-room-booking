@@ -365,6 +365,7 @@ section,
   background: transparent;
 }
 .gap .gapPreview {
+  padding-block: 0;
   position: absolute;
   inset-inline: 0;
   justify-content: center;
@@ -715,7 +716,7 @@ footer button[aria-label] {
 .offers [aria-pressed="true"] small {
   color: var(--blue);
 }
-.gap.selected:not(:hover) span {
+.gap.selected span:not(.gapPreview) {
   opacity: 0;
 }
 .meeting small {

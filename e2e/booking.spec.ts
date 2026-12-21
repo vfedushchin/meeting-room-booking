@@ -98,3 +98,31 @@ test("hover previews only the booking under the pointer", async ({ page }) => {
   await gap.click({ position: { x, y: 288 } });
   await expect(page.getByText("13:00 – 13:30 · Book room")).toBeVisible();
 });
+
+test("hover previews stay readable beside a selected booking", async ({
+  page,
+}) => {
+  await page.goto("./?date=2026-12-22");
+  const gap = page.locator(".timeline .gap").nth(1);
+  await gap.click({ position: { x: 24, y: 72 } });
+  const chosen = page.getByText("10:45 – 11:45 · Book room");
+  await expect(chosen).toBeVisible();
+  for (const y of [24, 48, 68]) {
+    await gap.hover({ position: { x: 24, y } });
+    const hint = gap.locator(".gapPreview");
+    await expect(hint).toHaveText(
+      y === 24 ? "Book 10:15 – 11:15" : "Book 10:30 – 11:30",
+    );
+    const box = (await hint.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(
+      (await chosen.boundingBox())!.y,
+    );
+    expect(
+      await hint.evaluate((el) => el.scrollHeight <= el.clientHeight),
+    ).toBe(true);
+  }
+  await gap.hover({ position: { x: 24, y: 170 } });
+  await expect(gap.locator(".gapPreview")).toHaveText("Book 11:45 – 12:45");
+  await chosen.click();
+  await expect(page.getByLabel("Start", { exact: true })).toHaveValue("10:45");
+});
