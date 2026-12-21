@@ -36,7 +36,10 @@ export function DemoBanner({ mode, unavailable, onExit, onChangeDay }: Props) {
       )}
       <p>{steps}</p>
       {mode !== "slow" && (
-        <small>Reload the page to repeat this one-time error.</small>
+        <small>
+          This demo ends after one error. To repeat it, select it again from
+          Demo options.
+        </small>
       )}
     </section>
   );

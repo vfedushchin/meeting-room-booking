@@ -1,6 +1,6 @@
 # Roomly — Boardroom A
 
-[Repository](https://github.com/vfedushchin/meeting-room-booking) · [Specification](https://github.com/vfedushchin/meeting-room-booking/issues/1) · [Delivery checklist](https://github.com/vfedushchin/meeting-room-booking/issues/12)
+[**Live demo**](https://vfedushchin.github.io/meeting-room-booking/) · [Repository](https://github.com/vfedushchin/meeting-room-booking) · [Specification](https://github.com/vfedushchin/meeting-room-booking/issues/1) · [Delivery checklist](https://github.com/vfedushchin/meeting-room-booking/issues/12)
 
 Pick a free interval above the schedule or click a start time on the timeline. The highlighted booking can be shorter than the opening. Select the highlight or the header action to review the time, choose a duration, optionally name the meeting and save. Open a meeting to inspect it, move it to another day or delete it.
 
@@ -43,7 +43,7 @@ Offline writes fail immediately and keep the draft open. Reconnect and submit ag
 
 Confirmed changes update cached days and search results before a refresh. If the refresh fails, the last known schedule remains visible with a warning. Time choices and conflict alternatives stay unavailable until the schedule reloads successfully.
 
-Reloading re-arms a one-shot demo. The competing booking remains in storage until deleted or reset.
+One-shot error demos remove the banner and the `demo` URL parameter after the simulated error. The current date, error message, and any open draft remain in place so you can retry normally. Select the scenario again from **Demo options** to re-arm it. The competing booking remains in storage until deleted or reset. Slow connection stays active until you exit or switch scenarios.
 
 ## Architecture
 

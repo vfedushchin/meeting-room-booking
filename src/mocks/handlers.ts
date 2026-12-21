@@ -21,12 +21,15 @@ export function handlers(
   mode = getDemoMode(),
   clock = () => new Date(),
   latency = 280,
+  onDemoConsumed?: () => void,
 ) {
   const base = location.origin + import.meta.env.BASE_URL + "api/";
-  function once(name: string) {
-    if (mode !== name) return false;
+  function demoFailure(name: typeof mode, response: () => Response) {
+    if (mode !== name) return;
+    const result = response();
     mode = null;
-    return true;
+    onDemoConsumed?.();
+    return result;
   }
 
   async function respond(action: (now: Date) => Response) {
@@ -49,8 +52,10 @@ export function handlers(
   function listBookings(request: Request, now: Date) {
     const list = read(dayOf(now));
     const url = new URL(request.url);
-    if (once("load-error"))
-      return fail(500, "INTERNAL_ERROR", "Unable to load schedule.");
+    const failure = demoFailure("load-error", () =>
+      fail(500, "INTERNAL_ERROR", "Unable to load schedule."),
+    );
+    if (failure) return failure;
     const q = url.searchParams;
     const from = q.get("date") ?? q.get("from"),
       to = q.get("date") ?? q.get("to");
@@ -84,8 +89,10 @@ export function handlers(
     return apply(current, others);
   }
   function deleteBooking(_current: Booking, others: Booking[]) {
-    if (once("save-error"))
-      return fail(500, "INTERNAL_ERROR", "Could not delete. Please retry.");
+    const failure = demoFailure("save-error", () =>
+      fail(500, "INTERNAL_ERROR", "Could not delete. Please retry."),
+    );
+    if (failure) return failure;
     write(others);
     return new HttpResponse(null, { status: 204 });
   }
@@ -118,16 +125,21 @@ export function handlers(
       return fail(400, "VALIDATION_ERROR", issue.message, {
         [issue.field]: issue.message,
       });
-    if (once("save-error"))
-      return fail(500, "INTERNAL_ERROR", "Could not save. Please retry.");
-    if (!current && once("conflict")) {
-      write([...others, { ...b, title: "Team meeting" }]);
-      return fail(
-        409,
-        "BOOKING_CONFLICT",
-        "This time was just booked. Choose another interval.",
-      );
-    }
+    const failure =
+      demoFailure("save-error", () =>
+        fail(500, "INTERNAL_ERROR", "Could not save. Please retry."),
+      ) ??
+      (!current
+        ? demoFailure("conflict", () => {
+            write([...others, { ...b, title: "Team meeting" }]);
+            return fail(
+              409,
+              "BOOKING_CONFLICT",
+              "This time was just booked. Choose another interval.",
+            );
+          })
+        : undefined);
+    if (failure) return failure;
     write([...others, b]);
     return HttpResponse.json(b, { status: current ? 200 : 201 });
   }

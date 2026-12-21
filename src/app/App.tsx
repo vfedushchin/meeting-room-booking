@@ -1,5 +1,11 @@
 import { BookingDialog } from "../bookings/ui/BookingDialog/BookingDialog";
-import { useState, useEffect, useRef, type MouseEvent } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+  type MouseEvent,
+} from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { DayPicker } from "react-day-picker";
 import { format, parseISO } from "date-fns";
@@ -30,7 +36,11 @@ import { duration, range } from "../bookings/ui/display";
 
 import { AppHeader } from "./AppHeader/AppHeader";
 import { DemoBanner } from "./DemoBanner/DemoBanner";
-import { getDemoMode } from "../shared/lib/demo";
+import {
+  getDemoMode,
+  notifyDemoModeChange,
+  subscribeToDemoMode,
+} from "../shared/lib/demo";
 import room from "./room.svg";
 import "react-day-picker/style.css";
 import "./styles.css";
@@ -66,7 +76,7 @@ function Summary({ events }: { events: Booking[] }) {
 }
 export function App({ exitDemo }: { exitDemo?: () => void }) {
   const now = useNow();
-  const demo = getDemoMode();
+  const demo = useSyncExternalStore(subscribeToDemoMode, getDemoMode);
   const dateButton = useRef<HTMLButtonElement>(null);
   const [day, setDay] = useState(currentDay);
   const [month, setMonth] = useState(() => parseISO(day));
@@ -76,7 +86,7 @@ export function App({ exitDemo }: { exitDemo?: () => void }) {
   const [confirm, setConfirm] = useState(false);
   const [demoOptions, setDemoOptions] = useState(false);
   const [timelineReset, setTimelineReset] = useState(0);
-  const [autoScroll, setAutoScroll] = useState(true);
+  const [autoScroll, setAutoScroll] = useState(!demo);
   const client = useQueryClient();
   const query = useQuery(schedule(day));
   const events = query.data;
@@ -98,7 +108,7 @@ export function App({ exitDemo }: { exitDemo?: () => void }) {
     search.data &&
     nextDay(searchAfter, { bookings: search.data, now });
   function go(d: string, scroll = true) {
-    setAutoScroll(scroll);
+    setAutoScroll(scroll && !demo);
     setDay(d);
     setMonth(parseISO(d));
     pick(undefined);
@@ -119,6 +129,7 @@ export function App({ exitDemo }: { exitDemo?: () => void }) {
     const today = dayOf(new Date());
     if (demo) {
       exitDemo?.();
+      notifyDemoModeChange();
       const options = schedule(today);
       void client.cancelQueries({ queryKey: options.queryKey, exact: true });
       void client.prefetchQuery({ ...options, staleTime: 0 });
@@ -263,7 +274,7 @@ export function App({ exitDemo }: { exitDemo?: () => void }) {
               day={day}
               now={now}
               events={events}
-              autoScroll={!demo && autoScroll}
+              autoScroll={autoScroll}
               unavailable={query.isError}
               free={free}
               selected={chosen}

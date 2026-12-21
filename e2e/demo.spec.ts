@@ -19,9 +19,17 @@ test("a past save-error link guides users to a bookable date and retry", async (
   const submit = page.getByRole("button", { name: "Create booking" });
   await submit.click();
   await expect(page.getByText(/Could not save/)).toBeVisible();
+  await expect(page.locator("#demo-title")).toHaveCount(0);
+  await expect(page).toHaveURL(/\?date=2026-12-22$/);
   await expect(title).toHaveValue("Demo booking");
   await submit.click();
   await expect(page.getByText("Demo booking", { exact: true })).toBeVisible();
+  await expect(banner).toHaveCount(0);
+
+  await create.click();
+  await title.fill("Second booking");
+  await submit.click();
+  await expect(page.getByText("Second booking", { exact: true })).toBeVisible();
 });
 for (const resetLink of ["Roomly home", "Exit demo"]) {
   test(`${resetLink} resets to today without a reload and keeps bookings`, async ({
@@ -77,19 +85,29 @@ for (const resetLink of ["Roomly home", "Exit demo"]) {
     await expect(page).toHaveURL(/\?date=2026-12-22$/);
   });
 }
-test("loading error explains Retry and does not repeat on navigation", async ({
+test("loading error exits once, preserves the date and can be restarted", async ({
   page,
 }) => {
-  await page.goto("./?demo=load-error");
-  const banner = page.getByRole("region", {
-    name: /Demo mode · Loading error/,
-  });
-  await expect(banner).toContainText("Select Retry");
+  await page.goto("./?demo=load-error&date=2026-12-22&extra=1#schedule");
+  const failure = page.getByText("Unable to load schedule.");
+  await expect(failure).toBeVisible();
+  await expect(page.locator("#demo-title")).toHaveCount(0);
+  await expect(page).toHaveURL(/\?date=2026-12-22&extra=1#schedule$/);
+  const documentHandle = await page.evaluateHandle(() => document);
   await page.getByRole("button", { name: "Retry", exact: true }).click();
-  await expect(page.getByText("Daily standup")).toBeVisible();
-  await page.getByLabel("Next day").click();
   await expect(page.getByText("Team sync")).toBeVisible();
-  await expect(banner).toBeVisible();
+  expect(await documentHandle.evaluate((before) => before === document)).toBe(
+    true,
+  );
+  await documentHandle.dispose();
+  await page.getByLabel("Previous day").click();
+  await expect(page.getByText("Daily standup")).toBeVisible();
+  await expect(failure).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Demo options" }).click();
+  await page.getByRole("link", { name: "Loading error" }).click();
+  await expect(failure).toBeVisible();
+  await expect(page.locator("#demo-title")).toHaveCount(0);
 });
 test("slow demo explains the delay while loading and submitting", async ({
   page,
@@ -133,6 +151,16 @@ test("slow demo explains the delay while loading and submitting", async ({
     }),
   ).toEqual([]);
   await validation.dispose();
+
+  await page.getByLabel("Next day").click();
+  await expect(page.getByLabel("Loading schedule")).toBeVisible();
+  await expect(page.getByLabel("Loading schedule")).toHaveCount(0);
+  await expect(banner).toBeVisible();
+  await expect(page).toHaveURL(/demo=slow/);
+  await banner.getByRole("link", { name: "Exit demo" }).click();
+  await expect(page.getByText("Daily standup")).toBeVisible();
+  await expect(banner).toHaveCount(0);
+  await expect(page).not.toHaveURL(/demo=/);
 });
 test("conflict instructions remain visible late in the day and lead to a successful retry", async ({
   page,
@@ -148,6 +176,8 @@ test("conflict instructions remain visible late in the day and lead to a success
   const submit = page.getByRole("button", { name: "Create booking" });
   await submit.click();
   await expect(page.getByText(/just booked/)).toBeVisible();
+  await expect(page.locator("#demo-title")).toHaveCount(0);
+  await expect(page).toHaveURL(/\?date=2026-12-22$/);
   await expect(page.getByLabel("Meeting title")).toHaveValue("Rescheduled");
   await page
     .getByRole("dialog")
@@ -155,6 +185,13 @@ test("conflict instructions remain visible late in the day and lead to a success
     .click();
   await submit.click();
   await expect(page.getByText("Rescheduled", { exact: true })).toBeVisible();
+  await expect(banner).toHaveCount(0);
+  await page.getByRole("button", { name: "New booking" }).click();
+  await page.getByLabel("Meeting title").fill("After the conflict");
+  await submit.click();
+  await expect(
+    page.getByText("After the conflict", { exact: true }),
+  ).toBeVisible();
 });
 test("the demo options open every scenario on the selected date", async ({
   page,
@@ -169,6 +206,11 @@ test("the demo options open every scenario on the selected date", async ({
   ]) {
     await options.click();
     await page.getByRole("link", { name: title, exact: true }).click();
+    if (mode === "load-error") {
+      await expect(page.getByText("Unable to load schedule.")).toBeVisible();
+      await expect(page).toHaveURL(/\?date=2026-12-22$/);
+      continue;
+    }
     await expect(
       page.getByRole("region", { name: `Demo mode · ${title}` }),
     ).toBeVisible();
@@ -180,11 +222,52 @@ test("the demo options open every scenario on the selected date", async ({
   await options.click();
   await expect(
     page.getByRole("link", { name: "Loading error" }),
-  ).toHaveAttribute("aria-current", "true");
+  ).not.toHaveAttribute("aria-current", "true");
   await expect(
     page.getByRole("button", { name: "Reset demo data" }),
   ).toBeVisible();
 });
+for (const action of ["edit", "delete"] as const) {
+  test(`save-error handles ${action} once without losing the booking`, async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date(2026, 11, 21, 10, 20));
+    await page.goto("./?demo=save-error");
+    const booking = page.getByText("1:1 meeting", { exact: true });
+    await booking.click();
+    const title = page.getByLabel("Meeting title");
+    if (action === "edit") {
+      await title.fill("Updated meeting");
+    } else {
+      await page.getByRole("button", { name: "Delete booking" }).click();
+    }
+    const submit =
+      action === "edit"
+        ? page.getByRole("button", { name: "Save changes", exact: true })
+        : page
+            .getByRole("alertdialog")
+            .getByRole("button", { name: "Delete", exact: true });
+    await submit.click();
+    await expect(
+      page.getByText(action === "edit" ? /Could not save/ : /Could not delete/),
+    ).toBeVisible();
+    await expect(page.locator("#demo-title")).toHaveCount(0);
+    await expect(page).not.toHaveURL(/demo=/);
+    if (action === "edit") {
+      await expect(title).toHaveValue("Updated meeting");
+    } else {
+      await page.getByRole("button", { name: "Delete booking" }).click();
+    }
+    await submit.click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(booking).toHaveCount(0);
+    if (action === "edit")
+      await expect(
+        page.getByText("Updated meeting", { exact: true }),
+      ).toBeVisible();
+  });
+}
+
 test("normal and unrecognized links show no demo banner", async ({ page }) => {
   for (const path of ["./", "./?demo=unknown"]) {
     await page.goto(path);
