@@ -1,3 +1,4 @@
+import { BookingDialog } from "../bookings/ui/BookingDialog";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { DayPicker } from "react-day-picker";
@@ -263,7 +264,17 @@ export function App() {
           confirm={() => restore.mutate()}
         />
       )}
-      {editing && <button onClick={() => open(undefined)}>Close</button>}
+      {editing && (
+        <BookingDialog
+          day={day}
+          now={now}
+          item={editing}
+          close={(target) => {
+            open(undefined);
+            if (target) go(target);
+          }}
+        />
+      )}
       <Toaster />
     </>
   );

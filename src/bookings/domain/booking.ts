@@ -31,7 +31,7 @@ export function status(b: Draft, now: Date) {
 }
 export function validate(b: Draft, list: Booking[], now: Date, id?: string) {
   const { start, end } = span(b);
-  if (start < 540 || start >= 1080)
+  if (start < 540 || start > 1050)
     return {
       field: "start",
       message: "Choose a start between 09:00 and 17:30.",

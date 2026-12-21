@@ -712,3 +712,37 @@ footer button[aria-label] {
 .gap.selected:not(:hover) span {
   opacity: 0;
 }
+.meeting small {
+  white-space: nowrap;
+}
+.dialog {
+  overflow-wrap: anywhere;
+}
+.dialog.form [role="alert"] {
+  font-size: 14px;
+}
+.dialog [aria-invalid="true"] {
+  border-color: #dc2626;
+}
+@media (max-width: 767px) {
+  .dialog.form {
+    max-width: 100vw;
+  }
+  footer {
+    flex-wrap: wrap;
+  }
+  .meeting span {
+    flex: none;
+  }
+  button {
+    scroll-margin-bottom: 84px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  aside .calendar {
+    display: none;
+  }
+  .date svg {
+    display: block;
+  }
+}

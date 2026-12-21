@@ -29,8 +29,12 @@ export function handlers(
   async function handle({ request }: { request: Request }) {
     await delay(mode === "slow" ? 2200 : latency);
     const url = new URL(request.url);
-    const now = clock();
     try {
+      const payload =
+        request.method === "PATCH" || request.method === "POST"
+          ? await request.json().catch(() => null)
+          : null;
+      const now = clock();
       if (url.pathname.endsWith("/demo/reset")) {
         localStorage.removeItem(storageKey);
         read(dayOf(now));
@@ -76,7 +80,7 @@ export function handlers(
         write(others);
         return new HttpResponse(null, { status: 204 });
       }
-      const payload = await request.json().catch(() => null);
+
       const parsed = draftSchema.safeParse(
         current && payload && typeof payload === "object"
           ? { ...current, ...payload }
