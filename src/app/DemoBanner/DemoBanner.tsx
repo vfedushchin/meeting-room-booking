@@ -35,7 +35,7 @@ export function DemoBanner({ mode, unavailable, onExit, onChangeDay }: Props) {
         </div>
       )}
       <p>{steps}</p>
-      {mode !== "slow" && (
+      {needsBooking && (
         <small>
           This demo ends after one error. To repeat it, select it again from
           Demo options.

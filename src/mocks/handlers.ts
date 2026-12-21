@@ -1,4 +1,4 @@
-import { getDemoMode, slowDelayMs } from "../shared/lib/demo";
+import { getDemoMode, slowDelayMs, type DemoMode } from "../shared/lib/demo";
 import { http, delay, HttpResponse } from "msw";
 import {
   type Booking,
@@ -21,14 +21,14 @@ export function handlers(
   mode = getDemoMode(),
   clock = () => new Date(),
   latency = 280,
-  onDemoConsumed?: () => void,
+  onDemoConsumed?: (mode: DemoMode) => void,
 ) {
   const base = location.origin + import.meta.env.BASE_URL + "api/";
-  function demoFailure(name: typeof mode, response: () => Response) {
+  function demoFailure(name: DemoMode, response: () => Response) {
     if (mode !== name) return;
     const result = response();
     mode = null;
-    onDemoConsumed?.();
+    onDemoConsumed?.(name);
     return result;
   }
 

@@ -15,7 +15,7 @@ export const demoScenarios: Record<DemoMode, { title: string; steps: string }> =
     "load-error": {
       title: "Loading error",
       steps:
-        "The first attempt to load the schedule fails. Select Retry in the error message to see the day's bookings.",
+        "The first attempt to load the schedule fails. Select Retry in the error message to see the day's bookings. Use Exit demo when you're done.",
     },
     slow: {
       title: "Slow connection",

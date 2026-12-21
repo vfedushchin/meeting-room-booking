@@ -43,7 +43,7 @@ Offline writes fail immediately and keep the draft open. Reconnect and submit ag
 
 Confirmed changes update cached days and search results before a refresh. If the refresh fails, the last known schedule remains visible with a warning. Time choices and conflict alternatives stay unavailable until the schedule reloads successfully.
 
-One-shot error demos remove the banner and the `demo` URL parameter after the simulated error. The current date, error message, and any open draft remain in place so you can retry normally. Select the scenario again from **Demo options** to re-arm it. The competing booking remains in storage until deleted or reset. Slow connection stays active until you exit or switch scenarios.
+Booking conflict and Save error remove the banner and the `demo` URL parameter after the simulated error. The current date, error message, and any open draft remain in place so you can retry normally. Select the scenario again from **Demo options** to re-arm it. The competing booking remains in storage until deleted or reset. Loading error fails once but keeps the banner and URL through Retry and date changes. Loading error and Slow connection stay active until you exit or switch scenarios.
 
 ## Architecture
 

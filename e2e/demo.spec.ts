@@ -85,29 +85,50 @@ for (const resetLink of ["Roomly home", "Exit demo"]) {
     await expect(page).toHaveURL(/\?date=2026-12-22$/);
   });
 }
-test("loading error exits once, preserves the date and can be restarted", async ({
+test("loading error keeps the demo active until manual exit", async ({
   page,
+  baseURL,
 }) => {
   await page.goto("./?demo=load-error&date=2026-12-22&extra=1#schedule");
+  const banner = page.getByRole("region", {
+    name: "Demo mode · Loading error",
+  });
   const failure = page.getByText("Unable to load schedule.");
   await expect(failure).toBeVisible();
-  await expect(page.locator("#demo-title")).toHaveCount(0);
-  await expect(page).toHaveURL(/\?date=2026-12-22&extra=1#schedule$/);
+  await expect(banner).toBeVisible();
+  await expect(page).toHaveURL(
+    /\?demo=load-error&date=2026-12-22&extra=1#schedule$/,
+  );
   const documentHandle = await page.evaluateHandle(() => document);
+
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(page.getByText("Team sync")).toBeVisible();
+  await expect(failure).toHaveCount(0);
+  await expect(banner).toBeVisible();
+  await expect(page).toHaveURL(
+    /\?demo=load-error&date=2026-12-22&extra=1#schedule$/,
+  );
+
+  await page.getByLabel("Previous day").click();
+  await expect(page.getByText("Daily standup")).toBeVisible();
+  await expect(failure).toHaveCount(0);
+  await expect(banner).toBeVisible();
+  await expect(page).toHaveURL(
+    /\?demo=load-error&date=2026-12-21&extra=1#schedule$/,
+  );
+
+  await banner.getByRole("link", { name: "Exit demo" }).click();
+  await expect(banner).toHaveCount(0);
+  await expect(page).toHaveURL(baseURL!);
   expect(await documentHandle.evaluate((before) => before === document)).toBe(
     true,
   );
   await documentHandle.dispose();
-  await page.getByLabel("Previous day").click();
-  await expect(page.getByText("Daily standup")).toBeVisible();
-  await expect(failure).toHaveCount(0);
 
   await page.getByRole("button", { name: "Demo options" }).click();
   await page.getByRole("link", { name: "Loading error" }).click();
   await expect(failure).toBeVisible();
-  await expect(page.locator("#demo-title")).toHaveCount(0);
+  await expect(banner).toBeVisible();
 });
 test("slow demo explains the delay while loading and submitting", async ({
   page,
@@ -206,11 +227,6 @@ test("the demo options open every scenario on the selected date", async ({
   ]) {
     await options.click();
     await page.getByRole("link", { name: title, exact: true }).click();
-    if (mode === "load-error") {
-      await expect(page.getByText("Unable to load schedule.")).toBeVisible();
-      await expect(page).toHaveURL(/\?date=2026-12-22$/);
-      continue;
-    }
     await expect(
       page.getByRole("region", { name: `Demo mode · ${title}` }),
     ).toBeVisible();
@@ -222,7 +238,7 @@ test("the demo options open every scenario on the selected date", async ({
   await options.click();
   await expect(
     page.getByRole("link", { name: "Loading error" }),
-  ).not.toHaveAttribute("aria-current", "true");
+  ).toHaveAttribute("aria-current", "true");
   await expect(
     page.getByRole("button", { name: "Reset demo data" }),
   ).toBeVisible();
