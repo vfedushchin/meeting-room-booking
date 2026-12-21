@@ -11,11 +11,11 @@ const client = new QueryClient();
 const unsubscribe = subscribeToBookings(() => void refreshSchedules(client));
 if (import.meta.hot) import.meta.hot.dispose(unsubscribe);
 start()
-  .then(() =>
+  .then((exitDemo) =>
     root.render(
       <StrictMode>
         <QueryClientProvider client={client}>
-          <App />
+          <App exitDemo={exitDemo} />
         </QueryClientProvider>
       </StrictMode>,
     ),

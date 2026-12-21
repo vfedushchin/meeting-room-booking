@@ -1,5 +1,5 @@
 import { BookingDialog } from "../bookings/ui/BookingDialog";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type MouseEvent } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { DayPicker } from "react-day-picker";
 import { format, parseISO } from "date-fns";
@@ -37,8 +37,8 @@ import { useNow } from "../shared/lib/useNow";
 import { Confirm } from "../shared/ui/Confirm";
 import { duration, range } from "../bookings/ui/display";
 
-import { DemoBanner } from "./DemoBanner";
-import { getDemoMode } from "../shared/lib/demo";
+import { DemoBanner, demoScenarios } from "./DemoBanner";
+import { demoModes, getDemoMode } from "../shared/lib/demo";
 import room from "./room.svg";
 import "react-day-picker/style.css";
 import "./styles.css";
@@ -49,6 +49,12 @@ function currentDay() {
     dateSchema.safeParse(new URLSearchParams(location.search).get("date"))
       .data ?? dayOf(new Date())
   );
+}
+function demoLink(mode: (typeof demoModes)[number], day: string) {
+  const url = new URL(location.href);
+  url.searchParams.set("demo", mode);
+  url.searchParams.set("date", day);
+  return url.href;
 }
 function Summary({ events }: { events: Booking[] }) {
   const booked = events.reduce((sum, b) => sum + lengthOf(span(b)), 0);
@@ -71,7 +77,7 @@ function Summary({ events }: { events: Booking[] }) {
     </section>
   );
 }
-export function App() {
+export function App({ exitDemo }: { exitDemo?: () => void }) {
   const now = useNow();
   const demo = getDemoMode();
   const dateButton = useRef<HTMLButtonElement>(null);
@@ -81,6 +87,9 @@ export function App() {
   const [editing, open] = useState<Span | Booking>();
   const [calendar, setCalendar] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [demoOptions, setDemoOptions] = useState(false);
+  const [timelineReset, setTimelineReset] = useState(0);
+  const [autoScroll, setAutoScroll] = useState(true);
   const client = useQueryClient();
   const query = useQuery(schedule(day));
   const events = query.data;
@@ -101,11 +110,38 @@ export function App() {
     !search.isError &&
     search.data &&
     nextDay(searchAfter, { bookings: search.data, now });
-  function go(d: string) {
+  function go(d: string, scroll = true) {
+    setAutoScroll(scroll);
     setDay(d);
     setMonth(parseISO(d));
     pick(undefined);
     setCalendar(false);
+  }
+  function goHome(event: MouseEvent<HTMLAnchorElement>) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    event.preventDefault();
+    history.replaceState(history.state, "", event.currentTarget.href);
+    const today = dayOf(new Date());
+    if (demo) {
+      exitDemo?.();
+      const options = schedule(today);
+      void client.cancelQueries({ queryKey: options.queryKey, exact: true });
+      void client.prefetchQuery({ ...options, staleTime: 0 });
+    }
+    go(today, false);
+    open(undefined);
+    setConfirm(false);
+    setDemoOptions(false);
+    setTimelineReset((value) => value + 1);
+    toast.dismiss();
   }
   useEffect(() => {
     const url = new URL(location.href);
@@ -144,6 +180,7 @@ export function App() {
             className={styles.logo}
             href={import.meta.env.BASE_URL}
             aria-label="Roomly home"
+            onClick={goHome}
           >
             <i aria-hidden="true">
               <CalendarCheck2 />
@@ -164,12 +201,27 @@ export function App() {
               <Plus />
               {chosen ? "Book " + range(chosen) : "New booking"}
             </button>
-            <Popover.Root>
+            <Popover.Root open={demoOptions} onOpenChange={setDemoOptions}>
               <Popover.Trigger aria-label="Demo options">
                 <Ellipsis />
               </Popover.Trigger>
               <Popover.Portal>
-                <Popover.Content className={styles.popover} align="end">
+                <Popover.Content
+                  className={`${styles.popover} ${styles.demoMenu}`}
+                  align="end"
+                  collisionPadding={8}
+                  aria-label="Demo options"
+                >
+                  {demoModes.map((mode) => (
+                    <a
+                      key={mode}
+                      href={demoLink(mode, day)}
+                      aria-current={demo === mode ? "true" : undefined}
+                    >
+                      {demoScenarios[mode].title}
+                    </a>
+                  ))}
+                  <hr />
                   <Popover.Close
                     disabled={restore.isPending}
                     onClick={() => setConfirm(true)}
@@ -269,10 +321,11 @@ export function App() {
           )}
           {events && (
             <Timeline
+              key={timelineReset}
               day={day}
               now={now}
               events={events}
-              autoScroll={!demo}
+              autoScroll={!demo && autoScroll}
               unavailable={query.isError}
               free={free}
               selected={chosen}

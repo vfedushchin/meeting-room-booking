@@ -290,6 +290,37 @@ main.wrap section {
 .popover button {
   max-width: 100%;
 }
+.demoMenu {
+  display: grid;
+  gap: 4px;
+  min-width: 176px;
+}
+.demoMenu a {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: inherit;
+  font-weight: 550;
+  text-decoration: none;
+}
+.demoMenu a:hover {
+  background: #f1f5f9;
+}
+.demoMenu a[aria-current="true"] {
+  background: var(--light);
+  color: var(--blue);
+}
+.demoMenu hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 0;
+}
+.demoMenu button {
+  justify-content: flex-start;
+}
 .message {
   padding: 16px;
   display: flex;

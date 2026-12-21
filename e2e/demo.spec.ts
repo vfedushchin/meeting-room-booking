@@ -30,7 +30,7 @@ test("a past save-error link guides users to a bookable date, retry and exit", a
   expect(params.get("date")).toBe(date);
   expect(params.has("demo")).toBe(false);
 });
-test("the Roomly logo returns to today with a clean URL and keeps bookings", async ({
+test("the Roomly logo resets to today without a reload and keeps bookings", async ({
   page,
   baseURL,
 }) => {
@@ -45,7 +45,18 @@ test("the Roomly logo returns to today with a clean URL and keeps bookings", asy
 
   await page.goto("./?demo=save-error&date=2026-12-22&extra=1#schedule");
   await expect(page.getByRole("region", { name: /Demo mode/ })).toBeVisible();
+  await page
+    .getByRole("button", { name: /free/, pressed: false })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("button", { name: /free/, pressed: true }),
+  ).toBeVisible();
+  const documentHandle = await page.evaluateHandle(() => document);
   await page.getByRole("link", { name: "Roomly home" }).click();
+  expect(await documentHandle.evaluate((before) => before === document)).toBe(
+    true,
+  );
 
   await expect(
     page.getByText("Monday, December 21", { exact: true }),
@@ -55,6 +66,17 @@ test("the Roomly logo returns to today with a clean URL and keeps bookings", asy
   ).toBeVisible();
   await expect(page.getByRole("region", { name: /Demo mode/ })).toHaveCount(0);
   await expect(page).toHaveURL(baseURL!);
+  await expect(
+    page.getByRole("button", { name: /free/, pressed: true }),
+  ).toHaveCount(0);
+
+  // The next write must succeed on the first try, not use the old demo handler.
+  await page.getByRole("button", { name: "New booking" }).click();
+  await page.getByLabel("Meeting title").fill("Booking after reset");
+  await page.getByRole("button", { name: "Create booking" }).click();
+  await expect(
+    page.getByText("Booking after reset", { exact: true }),
+  ).toBeVisible();
   await page.getByLabel("Next day").click();
   await expect(page).toHaveURL(/\?date=2026-12-22$/);
 });
@@ -109,6 +131,35 @@ test("conflict instructions remain visible late in the day and lead to a success
     .click();
   await submit.click();
   await expect(page.getByText("Rescheduled", { exact: true })).toBeVisible();
+});
+test("the demo options open every scenario on the selected date", async ({
+  page,
+}) => {
+  await page.goto("./?date=2026-12-22");
+  const options = page.getByRole("button", { name: "Demo options" });
+  for (const [title, mode] of [
+    ["Save error", "save-error"],
+    ["Booking conflict", "conflict"],
+    ["Slow connection", "slow"],
+    ["Loading error", "load-error"],
+  ]) {
+    await options.click();
+    await page.getByRole("link", { name: title, exact: true }).click();
+    await expect(
+      page.getByRole("region", { name: `Demo mode · ${title}` }),
+    ).toBeVisible();
+    const params = new URL(page.url()).searchParams;
+    expect(params.get("demo")).toBe(mode);
+    expect(params.get("date")).toBe("2026-12-22");
+  }
+  await expect(page.getByText("Unable to load schedule.")).toBeVisible();
+  await options.click();
+  await expect(
+    page.getByRole("link", { name: "Loading error" }),
+  ).toHaveAttribute("aria-current", "true");
+  await expect(
+    page.getByRole("button", { name: "Reset demo data" }),
+  ).toBeVisible();
 });
 test("normal and unrecognized links show no demo banner", async ({ page }) => {
   for (const path of ["./", "./?demo=unknown"]) {
