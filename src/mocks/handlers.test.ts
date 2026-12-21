@@ -4,7 +4,11 @@ import { handlers } from "./handlers";
 import { save, remove, reset } from "../bookings/api/bookings";
 import { request } from "../bookings/api/request";
 const server = setupServer(
-  ...handlers("conflict", () => new Date(2026, 11, 21, 10, 20), 0),
+  ...handlers({
+    mode: "conflict",
+    clock: () => new Date(2026, 11, 21, 10, 20),
+    latency: 0,
+  }),
 );
 beforeAll(() => server.listen());
 afterAll(() => server.close());
@@ -17,9 +21,19 @@ it("refreshes a conflict, persists changes and resets only demo data", async () 
     code: "BOOKING_CONFLICT",
     message: "Simulated booking conflict. Choose another interval.",
   });
-  expect(await request(path)).toEqual(before);
-
-  const b = await save(draft);
+  const refreshed = await request(path);
+  expect(refreshed).toEqual(
+    expect.arrayContaining([
+      ...(before as object[]),
+      expect.objectContaining({ ...draft, simulated: true }),
+    ]),
+  );
+  expect(refreshed).toHaveLength(5);
+  await expect(save(draft)).rejects.toMatchObject({ code: "BOOKING_CONFLICT" });
+  const b = await save({ ...draft, start: "15:45", end: "16:15" });
+  expect(await request(path)).not.toContainEqual(
+    expect.objectContaining({ simulated: true }),
+  );
   expect(await request(path)).toContainEqual(b);
   await expect(
     save({ ...draft, start: "14:30", end: "15:00" }, b.id),

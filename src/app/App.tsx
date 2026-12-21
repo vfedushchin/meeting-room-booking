@@ -12,7 +12,11 @@ import { format, parseISO } from "date-fns";
 import * as Popover from "@radix-ui/react-popover";
 import { toast, Toaster } from "sonner";
 import { Clock3, ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
-import { schedule, refreshSchedules } from "../bookings/api/queries";
+import {
+  schedule,
+  refreshSchedules,
+  reloadSchedulesAfterDemo,
+} from "../bookings/api/queries";
 import { reset } from "../bookings/api/bookings";
 import {
   dayOf,
@@ -74,10 +78,11 @@ function Summary({ events }: { events: Booking[] }) {
     </section>
   );
 }
-export function App({ exitDemo }: { exitDemo?: () => void }) {
+export function App({ resetMockHandlers }: { resetMockHandlers?: () => void }) {
   const now = useNow();
   const demo = useSyncExternalStore(subscribeToDemoMode, getDemoMode);
   const dateButton = useRef<HTMLButtonElement>(null);
+  const homeLink = useRef<HTMLAnchorElement>(null);
   const [day, setDay] = useState(currentDay);
   const [month, setMonth] = useState(() => parseISO(day));
   const [selection, pick] = useState<Span>();
@@ -87,6 +92,7 @@ export function App({ exitDemo }: { exitDemo?: () => void }) {
   const [demoOptions, setDemoOptions] = useState(false);
   const [timelineReset, setTimelineReset] = useState(0);
   const [autoScroll, setAutoScroll] = useState(!demo);
+  const [cleanHomeUrl, setCleanHomeUrl] = useState(false);
   const client = useQueryClient();
   const query = useQuery(schedule(day));
   const events = query.data;
@@ -109,6 +115,7 @@ export function App({ exitDemo }: { exitDemo?: () => void }) {
     nextDay(searchAfter, { bookings: search.data, now });
   function go(d: string, scroll = true) {
     setAutoScroll(scroll && !demo);
+    setCleanHomeUrl(false);
     setDay(d);
     setMonth(parseISO(d));
     pick(undefined);
@@ -128,13 +135,13 @@ export function App({ exitDemo }: { exitDemo?: () => void }) {
     history.replaceState(history.state, "", event.currentTarget.href);
     const today = dayOf(new Date());
     if (demo) {
-      exitDemo?.();
+      resetMockHandlers?.();
       notifyDemoModeChange();
-      const options = schedule(today);
-      void client.cancelQueries({ queryKey: options.queryKey, exact: true });
-      void client.prefetchQuery({ ...options, staleTime: 0 });
+      void reloadSchedulesAfterDemo(client, today);
     }
     go(today, false);
+    setCleanHomeUrl(true);
+    homeLink.current?.focus();
     open(undefined);
     setConfirm(false);
     setDemoOptions(false);
@@ -143,10 +150,10 @@ export function App({ exitDemo }: { exitDemo?: () => void }) {
   }
   useEffect(() => {
     const url = new URL(location.href);
-    if (!url.search && day === dayOf(new Date())) return;
+    if (cleanHomeUrl) return;
     url.searchParams.set("date", day);
     history.replaceState(null, "", url);
-  }, [day]);
+  }, [day, cleanHomeUrl]);
   const restore = useMutation({
     mutationFn: reset,
     networkMode: "always",
@@ -177,6 +184,7 @@ export function App({ exitDemo }: { exitDemo?: () => void }) {
         demo={demo}
         demoOptionsOpen={demoOptions}
         onDemoOptionsOpenChange={setDemoOptions}
+        homeLink={homeLink}
         onHome={goHome}
         onNewBooking={proposedBooking ? () => open(proposedBooking) : undefined}
         selectedTime={chosen ? range(chosen) : undefined}

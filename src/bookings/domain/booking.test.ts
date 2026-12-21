@@ -96,11 +96,19 @@ it("offers the closest fitting start per distinct gap", () => {
   ]);
 });
 
-it("offers non-overlapping alternatives when a rejected interval remains free", () => {
+it("offers at most one different time in a reopened interval", () => {
+  const wanted = { start: 600, end: 660 };
   expect(
-    alternatives({ start: 600, end: 660 }, [{ start: 540, end: 780 }]),
+    alternatives(wanted, [
+      { start: 540, end: 780 },
+      { start: 840, end: 960 },
+    ]),
   ).toEqual([
-    { start: 540, end: 600 },
-    { start: 660, end: 720 },
+    { start: 599, end: 659 },
+    { start: 840, end: 900 },
   ]);
+  expect(alternatives(wanted, [{ start: 595, end: 665 }])).toEqual([
+    { start: 599, end: 659 },
+  ]);
+  expect(alternatives(wanted, [wanted])).toEqual([]);
 });

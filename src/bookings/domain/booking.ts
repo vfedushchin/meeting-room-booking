@@ -12,7 +12,10 @@ export const draftSchema = z.object({
   end: timeSchema,
   title: z.string().trim().max(100).optional(),
 });
-export const bookingSchema = draftSchema.extend({ id: z.string().min(1) });
+export const bookingSchema = draftSchema.extend({
+  id: z.string().min(1),
+  simulated: z.literal(true).optional(),
+});
 export type Booking = z.infer<typeof bookingSchema>;
 export type Draft = z.infer<typeof draftSchema>;
 export type Span = { start: number; end: number };
@@ -132,21 +135,22 @@ export const suggest = (
 export function alternatives(wanted: Span, free: Span[]) {
   const size = lengthOf(wanted);
   if (!validDuration(size)) return [];
-  // A conflict response can leave the refreshed schedule unchanged (as in the
-  // demo). Suggest other intervals without creating a placeholder booking.
-  const candidates = free.flatMap((gap) =>
-    containsInterval(gap, wanted)
-      ? [
-          { start: gap.start, end: wanted.start },
-          { start: wanted.end, end: gap.end },
-        ]
-      : [gap],
-  );
-  const nearest = candidates
-    .filter((gap) => lengthOf(gap) >= size)
-    .map((gap) => Math.max(gap.start, Math.min(wanted.start, gap.end - size)));
+  const distance = (start: number) => Math.abs(start - wanted.start);
+  const nearest = free.flatMap((gap) => {
+    if (lengthOf(gap) < size) return [];
+    const start = Math.max(gap.start, Math.min(wanted.start, gap.end - size));
+    if (start !== wanted.start) return [start];
+
+    // A concurrent change may have reopened the rejected time before refresh.
+    // Keep a single alternative per opening and never suggest the same time.
+    const before = wanted.start - 1;
+    const after = wanted.start + 1;
+    if (before >= gap.start) return [before];
+    if (after + size <= gap.end) return [after];
+    return [];
+  });
   return nearest
-    .sort((a, b) => Math.abs(a - wanted.start) - Math.abs(b - wanted.start))
+    .sort((a, b) => distance(a) - distance(b))
     .slice(0, 3)
     .map((start) => ({ start, end: start + size }));
 }

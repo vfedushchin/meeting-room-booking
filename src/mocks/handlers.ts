@@ -1,4 +1,9 @@
-import { getDemoMode, slowDelayMs, type DemoMode } from "../shared/lib/demo";
+import {
+  demoEndsAfter,
+  getDemoMode,
+  slowDelayMs,
+  type DemoMode,
+} from "../shared/lib/demo";
 import { http, delay, HttpResponse } from "msw";
 import {
   type Booking,
@@ -17,18 +22,28 @@ const fail = (
   message: string,
   fields?: Record<string, string>,
 ) => HttpResponse.json({ code, message, fields }, { status });
-export function handlers(
+type HandlerOptions = {
+  mode?: DemoMode | null;
+  clock?: () => Date;
+  latency?: number;
+  onDemoFinished?: (mode: DemoMode) => void;
+};
+export function handlers({
   mode = getDemoMode(),
   clock = () => new Date(),
   latency = 280,
-  onDemoConsumed?: (mode: DemoMode) => void,
-) {
+  onDemoFinished,
+}: HandlerOptions = {}) {
+  let competingBooking: Booking | undefined;
+  function finishAfter(name: DemoMode, milestone: "failure" | "recovery") {
+    if (demoEndsAfter[name] === milestone) onDemoFinished?.(name);
+  }
   const base = location.origin + import.meta.env.BASE_URL + "api/";
   function demoFailure(name: DemoMode, response: () => Response) {
     if (mode !== name) return;
     const result = response();
     mode = null;
-    onDemoConsumed?.(name);
+    finishAfter(name, "failure");
     return result;
   }
 
@@ -47,10 +62,19 @@ export function handlers(
   function reset(now: Date) {
     localStorage.removeItem(storageKey);
     read(dayOf(now));
+    clearCompetingBooking();
     return new HttpResponse(null, { status: 204 });
   }
+  function withSimulation(bookings: Booking[]) {
+    return competingBooking ? [...bookings, competingBooking] : bookings;
+  }
+  function clearCompetingBooking() {
+    if (!competingBooking) return;
+    competingBooking = undefined;
+    finishAfter("conflict", "recovery");
+  }
   function listBookings(request: Request, now: Date) {
-    const list = read(dayOf(now));
+    const list = withSimulation(read(dayOf(now)));
     const url = new URL(request.url);
     const failure = demoFailure("load-error", () =>
       fail(500, "INTERNAL_ERROR", "Unable to load schedule."),
@@ -118,7 +142,7 @@ export function handlers(
         ),
       );
     const b = { ...parsed.data, id: current?.id ?? crypto.randomUUID() };
-    const issue = validate(b, { bookings: others, now });
+    const issue = validate(b, { bookings: withSimulation(others), now });
     if (issue?.field === "conflict")
       return fail(409, "BOOKING_CONFLICT", issue.message);
     if (issue)
@@ -130,16 +154,22 @@ export function handlers(
         fail(500, "INTERNAL_ERROR", "Could not save. Please retry."),
       ) ??
       (!current
-        ? demoFailure("conflict", () =>
-            fail(
+        ? demoFailure("conflict", () => {
+            competingBooking = {
+              ...b,
+              title: "Simulated competing booking",
+              simulated: true,
+            };
+            return fail(
               409,
               "BOOKING_CONFLICT",
               "Simulated booking conflict. Choose another interval.",
-            ),
-          )
+            );
+          })
         : undefined);
     if (failure) return failure;
     write([...others, b]);
+    if (!current) clearCompetingBooking();
     return HttpResponse.json(b, { status: current ? 200 : 201 });
   }
   const path = base + "bookings";

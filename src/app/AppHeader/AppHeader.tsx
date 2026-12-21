@@ -1,4 +1,4 @@
-import type { MouseEventHandler } from "react";
+import type { MouseEventHandler, RefObject } from "react";
 import { format } from "date-fns";
 import * as Popover from "@radix-ui/react-popover";
 import { CalendarCheck2, Ellipsis, Globe2, Plus } from "lucide-react";
@@ -33,6 +33,7 @@ type Props = {
   demoOptionsOpen: boolean;
   onDemoOptionsOpenChange: (open: boolean) => void;
   onHome: MouseEventHandler<HTMLAnchorElement>;
+  homeLink: RefObject<HTMLAnchorElement | null>;
   onNewBooking?: () => void;
   selectedTime?: string;
   resetPending: boolean;
@@ -45,6 +46,7 @@ export function AppHeader({
   demoOptionsOpen,
   onDemoOptionsOpenChange,
   onHome,
+  homeLink,
   onNewBooking,
   selectedTime,
   resetPending,
@@ -54,6 +56,7 @@ export function AppHeader({
     <header className={styles.header}>
       <div className={`${layout.wrap} ${styles.inner} row`}>
         <a
+          ref={homeLink}
           className={styles.logo}
           href={import.meta.env.BASE_URL}
           aria-label="Roomly home"

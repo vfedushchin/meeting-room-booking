@@ -4,18 +4,23 @@ import "@fontsource-variable/inter/index.css";
 import { App } from "./app/App";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { subscribeToBookings } from "./mocks/storage";
-import { refreshSchedules } from "./bookings/api/queries";
+import {
+  clearSimulatedBookings,
+  refreshSchedules,
+} from "./bookings/api/queries";
 import { start } from "./mocks/browser";
 const root = createRoot(document.getElementById("root")!);
 const client = new QueryClient();
 const unsubscribe = subscribeToBookings(() => void refreshSchedules(client));
 if (import.meta.hot) import.meta.hot.dispose(unsubscribe);
-start()
-  .then((exitDemo) =>
+start((mode) => {
+  if (mode === "conflict") clearSimulatedBookings(client);
+})
+  .then((resetMockHandlers) =>
     root.render(
       <StrictMode>
         <QueryClientProvider client={client}>
-          <App exitDemo={exitDemo} />
+          <App resetMockHandlers={resetMockHandlers} />
         </QueryClientProvider>
       </StrictMode>,
     ),

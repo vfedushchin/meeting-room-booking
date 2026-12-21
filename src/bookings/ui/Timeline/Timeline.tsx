@@ -215,7 +215,7 @@ export function Timeline({
             const state = status(booking, now);
             return (
               <button
-                disabled={unavailable}
+                disabled={unavailable || booking.simulated}
                 key={booking.id}
                 className={[
                   styles.meeting,

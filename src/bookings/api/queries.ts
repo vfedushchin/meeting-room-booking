@@ -25,6 +25,26 @@ export function refreshSchedules(client: QueryClient) {
   return client.invalidateQueries({ queryKey: schedules });
 }
 
+export function clearSimulatedBookings(client: QueryClient) {
+  client.setQueriesData<Booking[]>({ queryKey: schedules }, (bookings) =>
+    bookings?.some((booking) => booking.simulated)
+      ? bookings.filter((booking) => !booking.simulated)
+      : bookings,
+  );
+}
+
+export async function reloadSchedulesAfterDemo(
+  client: QueryClient,
+  day: string,
+) {
+  await client.cancelQueries({ queryKey: schedules });
+  clearSimulatedBookings(client);
+  await Promise.all([
+    client.invalidateQueries({ queryKey: schedules }),
+    client.prefetchQuery({ ...schedule(day), staleTime: 0 }),
+  ]);
+}
+
 // Patch only existing snapshots. One response cannot describe an unseen day.
 export async function applyConfirmedChange(
   client: QueryClient,

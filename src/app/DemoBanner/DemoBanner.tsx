@@ -1,6 +1,6 @@
 import type { MouseEventHandler } from "react";
 import { FlaskConical } from "lucide-react";
-import type { DemoMode } from "../../shared/lib/demo";
+import { demoEndsAfter, type DemoMode } from "../../shared/lib/demo";
 import { demoScenarios } from "../demoScenarios";
 import styles from "./DemoBanner.module.css";
 
@@ -35,10 +35,16 @@ export function DemoBanner({ mode, unavailable, onExit, onChangeDay }: Props) {
         </div>
       )}
       <p>{steps}</p>
-      {needsBooking && (
+      {demoEndsAfter[mode] === "failure" && (
         <small>
           This demo ends after one error. To repeat it, select it again from
           Demo options.
+        </small>
+      )}
+      {demoEndsAfter[mode] === "recovery" && (
+        <small>
+          The simulated booking disappears after a successful retry or when you
+          exit the demo.
         </small>
       )}
     </section>

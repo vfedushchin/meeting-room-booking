@@ -6,6 +6,12 @@ export const demoModes = [
   "slow",
 ] as const;
 export type DemoMode = (typeof demoModes)[number];
+export const demoEndsAfter = {
+  "save-error": "failure",
+  conflict: "recovery",
+  "load-error": "exit",
+  slow: "exit",
+} as const satisfies Record<DemoMode, "failure" | "recovery" | "exit">;
 const demoModeChange = new EventTarget();
 
 export function subscribeToDemoMode(onChange: () => void) {

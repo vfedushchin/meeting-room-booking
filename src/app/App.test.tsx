@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { setupServer } from "msw/node";
 import { handlers } from "../mocks/handlers";
 import { App } from "./App";
-const server = setupServer(...handlers(null, () => new Date(), 0));
+const server = setupServer(...handlers({ mode: null, latency: 0 }));
 afterEach(() => server.resetHandlers());
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -59,7 +59,7 @@ it("books 45 minutes from Quick schedule, leaves 30 and supports deletion", asyn
   expect(screen.queryByText("After lunch")).toBeNull();
 });
 it("keeps a conflicting draft and retries with another 45-minute opening", async () => {
-  server.use(...handlers("conflict", () => new Date(), 0));
+  server.use(...handlers({ mode: "conflict", latency: 0 }));
   await propose();
   await screen.findByText(/Simulated booking conflict/);
   expect(screen.getByPlaceholderText("Untitled meeting")).toHaveValue(
@@ -113,14 +113,14 @@ it("can carry a draft forward if the meeting starts during editing", async () =>
   vi.setSystemTime(new Date(2026, 11, 21, 10, 20));
 });
 it("retries a failed initial load", async () => {
-  server.use(...handlers("load-error", () => new Date(), 0));
+  server.use(...handlers({ mode: "load-error", latency: 0 }));
   mount();
   expect(screen.getByLabelText("Loading schedule")).toBeVisible();
   fireEvent.click(await screen.findByText("Retry"));
   await screen.findByText("Daily standup");
 });
 it("recovers a failed save without duplicating the booking", async () => {
-  server.use(...handlers("save-error", () => new Date(), 0));
+  server.use(...handlers({ mode: "save-error", latency: 0 }));
   await propose();
   await screen.findByText(/Could not save/);
   fireEvent.click(screen.getByText("Create booking"));
@@ -267,7 +267,7 @@ it("keeps confirmed writes visible when the follow-up GET fails", async () => {
   await waitFor(() => expect(screen.getByText("New booking")).toBeEnabled());
 });
 it("withholds stale choices after a conflict until retry succeeds", async () => {
-  server.use(...handlers("conflict", () => new Date(), 0));
+  server.use(...handlers({ mode: "conflict", latency: 0 }));
   await draftBeforeRefreshFailure();
   const retry = await screen.findByText(/Unable to load schedule. Retry/);
   await screen.findByText(/Simulated booking conflict/);

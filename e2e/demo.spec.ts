@@ -38,6 +38,7 @@ for (const resetLink of ["Roomly home", "Exit demo"]) {
   }) => {
     await page.clock.setFixedTime(new Date(2026, 11, 21, 10, 20));
     await page.goto("./");
+    await expect(page).toHaveURL(/\?date=2026-12-21$/);
     await page.getByRole("button", { name: "New booking" }).click();
     await page.getByLabel("Meeting title").fill("Keep this booking");
     await page.getByRole("button", { name: "Create booking" }).click();
@@ -55,7 +56,10 @@ for (const resetLink of ["Roomly home", "Exit demo"]) {
       page.getByRole("button", { name: /not booked yet/i, pressed: true }),
     ).toBeVisible();
     const documentHandle = await page.evaluateHandle(() => document);
-    await page.getByRole("link", { name: resetLink }).click();
+    const link = page.getByRole("link", { name: resetLink });
+    await link.focus();
+    await link.press("Enter");
+    await expect(page.getByRole("link", { name: "Roomly home" })).toBeFocused();
     expect(await documentHandle.evaluate((before) => before === document)).toBe(
       true,
     );
@@ -192,6 +196,19 @@ test("slow demo explains the delay while loading and submitting", async ({
   await expect(banner).toHaveCount(0);
   await expect(page).not.toHaveURL(/demo=/);
 });
+test("leaving a slow demo restarts the pending next-opening search", async ({
+  page,
+  baseURL,
+}) => {
+  await page.goto("./?date=2026-12-21&demo=slow");
+  await expect(page.getByText("Searching…", { exact: false })).toBeVisible();
+  await page.getByRole("link", { name: "Exit demo" }).click();
+  await expect(page).toHaveURL(baseURL!);
+  await expect(
+    page.getByRole("button", { name: "Next opening · Dec 22" }),
+  ).toBeVisible();
+});
+
 test("conflict instructions remain visible late in the day and lead to a successful retry", async ({
   page,
 }) => {
@@ -206,8 +223,21 @@ test("conflict instructions remain visible late in the day and lead to a success
   const submit = page.getByRole("button", { name: "Create booking" });
   await submit.click();
   await expect(page.getByText(/Simulated booking conflict/)).toBeVisible();
-  await expect(page.locator("#demo-title")).toHaveCount(0);
-  await expect(page).toHaveURL(/\?date=2026-12-22$/);
+  await expect(page.locator("#demo-title")).toHaveText(
+    "Demo mode · Booking conflict",
+  );
+  await expect(page).toHaveURL(/demo=conflict/);
+  await expect(
+    page.getByText("Simulated competing booking", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("dialog").getByText("Available alternatives"),
+  ).toBeVisible();
+  await submit.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+    /conflict|overlaps/i,
+  );
   await expect(page.getByLabel("Meeting title")).toHaveValue("Rescheduled");
   await page
     .getByRole("dialog")
@@ -215,8 +245,13 @@ test("conflict instructions remain visible late in the day and lead to a success
     .click();
   await submit.click();
   await expect(page.getByText("Rescheduled", { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(banner).toHaveCount(0);
-  await page.getByRole("button", { name: "New booking" }).click();
+  await expect(page).toHaveURL(/\?date=2026-12-22$/);
+  await expect(
+    page.getByText("Simulated competing booking", { exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "New booking" }).press("Enter");
   await page.getByLabel("Meeting title").fill("After the conflict");
   await submit.click();
   await expect(
@@ -245,6 +280,10 @@ for (const [mode, failure] of [
       failure,
     );
     await expect(title).toHaveValue("Rejected booking");
+    const simulated = page.getByText("Simulated competing booking", {
+      exact: true,
+    });
+    if (mode === "conflict") await expect(simulated).toBeVisible();
     expect(await storedBookings()).toBe(before);
 
     await page.reload();
@@ -252,12 +291,41 @@ for (const [mode, failure] of [
     await expect(
       page.getByText("Rejected booking", { exact: true }),
     ).toHaveCount(0);
+    await expect(simulated).toHaveCount(0);
     await expect(page.getByText("Team meeting", { exact: true })).toHaveCount(
       0,
     );
     expect(await storedBookings()).toBe(before);
   });
 }
+
+test("exiting a conflict demo releases the temporary competing booking", async ({
+  page,
+  baseURL,
+}) => {
+  await page.goto("./?date=2026-12-25&demo=conflict");
+  await page.getByRole("button", { name: "New booking" }).click();
+  await page.getByRole("button", { name: "Create booking" }).click();
+  const temporary = page.getByText("Simulated competing booking", {
+    exact: true,
+  });
+  await expect(temporary).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("link", { name: "Exit demo" }).click();
+  await expect(page).toHaveURL(baseURL!);
+
+  for (let i = 0; i < 4; i++)
+    await page.getByRole("button", { name: "Next day" }).click();
+  await expect(
+    page.getByText("No bookings yet. Choose a time below."),
+  ).toBeVisible();
+  await expect(temporary).toHaveCount(0);
+  await page.getByRole("button", { name: "New booking" }).click();
+  await page.getByRole("button", { name: "Create booking" }).click();
+  await expect(
+    page.getByText("Untitled meeting", { exact: true }),
+  ).toBeVisible();
+});
 
 test("the demo options open every scenario on the selected date", async ({
   page,
