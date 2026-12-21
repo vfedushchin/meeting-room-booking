@@ -35,6 +35,8 @@ Append a query string to the app URL. Combine a mode with `&date=YYYY-MM-DD` to 
 | `?demo=save-error` | Retry the first failed write without retyping the title.                                                                                                    |
 | `?demo=slow`       | Inspect loading and pending states with a 2.2-second delay.                                                                                                 |
 
+After a conflict Roomly suggests up to three distinct free intervals, ordered by proximity to the requested start. For each interval it picks the nearest start that fits the original duration, down to the minute. This avoids filling all three choices with adjacent minutes in one opening.
+
 Reloading re-arms a one-shot demo. The competing booking remains in storage until deleted or reset.
 
 ## Architecture
@@ -70,6 +72,6 @@ Use Tab and Enter to choose an interval, open the form and save. Escape dismisse
 
 ## Time and AI use
 
-The initial implementation and local browser checks took about 11 minutes of elapsed session time on December 21, 2026 (18:33–18:44 EET). This excludes earlier interviews, prototyping and subsequent CI or deployment work. The complete project time was not recorded.
+The recorded Codex turns from the requirements interview through the pre-merge review totaled about 38 minutes, including the design session, implementation, testing and CI waits. The first review-fix session added about 5 minutes. These are measured turn durations, excluding idle gaps between turns, the final documentation and CI rerun, and any independent human work. No separate manual time log was kept.
 
-Codex assisted with requirements, UI exploration, implementation and testing. The original conversation across sessions needs a privacy review before release. The handoff is excluded from the repository.
+Codex assisted with requirements, UI exploration, implementation, testing and review. [AI conversation](AI-CHAT.md) contains the original assignment and prototype exchanges through the review, with privacy-sensitive paths removed.
