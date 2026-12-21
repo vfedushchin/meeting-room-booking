@@ -61,3 +61,12 @@ it("finds the next opening and preserves duration", () => {
     alternatives({ start: 900, end: 945 }, [{ start: 945, end: 990 }]),
   ).toEqual([{ start: 945, end: 990 }]);
 });
+it("stops after 30 days when all openings are shorter than 30 minutes", () => {
+  const list = Array.from({ length: 30 }, (_, i) =>
+    [540, 660, 780, 900, 1020].map((n) => ({
+      ...b(n, Math.min(n + 120, 1080)),
+      date: shift(date, i + 1),
+    })),
+  ).flat();
+  expect(nextDay(date, list, now)).toBeUndefined();
+});

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -86,7 +86,11 @@ export function BookingDialog({ item, day, now, close }: Props) {
     query.data && draftSchema.safeParse(values).success
       ? validate(values, query.data, now, original?.id)
       : undefined;
+  const submitting = useRef(false);
   const mutation = useMutation({
+    onSettled: () => {
+      submitting.current = false;
+    },
     mutationFn: (draft: Draft | null) =>
       draft ? save(draft, original?.id) : remove(original!.id).then(() => null),
     onSuccess: async (result) => {
@@ -189,6 +193,7 @@ export function BookingDialog({ item, day, now, close }: Props) {
             onSubmit={handleSubmit((d) => {
               touch(true);
               if (
+                !submitting.current &&
                 !busy &&
                 !readonly &&
                 !stale &&
@@ -202,6 +207,7 @@ export function BookingDialog({ item, day, now, close }: Props) {
                   });
                   return;
                 }
+                submitting.current = true;
                 mutation.mutate(d);
               }
             })}

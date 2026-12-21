@@ -300,7 +300,7 @@ section,
   border-top: 1px solid var(--line);
   pointer-events: none;
 }
-.hour:not(:last-of-type):after {
+.hour:nth-child(-n + 9):after {
   content: "";
   position: absolute;
   top: 47px;
