@@ -28,7 +28,9 @@ test("Quick schedule persists, syncs between tabs and releases deleted time", as
   await preview.press("Enter");
   await page.getByLabel("Meeting title").fill("After lunch");
   await page.getByRole("button", { name: "45 min", exact: true }).click();
-  await page.getByText("Create booking").click();
+  await page
+    .getByRole("button", { name: "Create booking", exact: true })
+    .click();
   await expect(page.getByText("15:45 – 16:15", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText("After lunch")).toBeVisible();
@@ -45,11 +47,15 @@ test("conflict retains title and allows a retry", async ({ page }) => {
   await page.getByText("15:00 – 16:15", { exact: true }).click();
   await page.getByText(/15:00 – 16:00 · Book room/).click();
   await page.getByLabel("Meeting title").fill("Review notes");
-  await page.getByText("Create booking").click();
+  await page
+    .getByRole("button", { name: "Create booking", exact: true })
+    .click();
   await expect(page.getByText(/just booked/)).toBeVisible();
   await expect(page.getByLabel("Meeting title")).toHaveValue("Review notes");
   await page.getByText("13:00 – 14:00", { exact: true }).click();
-  await page.getByText("Create booking").click();
+  await page
+    .getByRole("button", { name: "Create booking", exact: true })
+    .click();
   await expect(page.getByText("Review notes")).toBeVisible();
 });
 test("keyboard dismissal protects edits and restores focus", async ({
@@ -176,7 +182,9 @@ test("focus returns to the date when the last opening is booked", async ({
   const trigger = page.getByRole("button", { name: "New booking" });
   await expect(trigger).toBeEnabled();
   await trigger.press("Enter");
-  await page.getByText("Create booking").click();
+  await page
+    .getByRole("button", { name: "Create booking", exact: true })
+    .click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(trigger).toBeDisabled();
   await expect(

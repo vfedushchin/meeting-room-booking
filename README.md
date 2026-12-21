@@ -26,6 +26,8 @@ The first visit seeds five days relative to local today. Tomorrow includes openi
 
 ## Try failure recovery
 
+Each demo banner explains the action and expected result. If the selected date has no bookable time, use **Find another day** for the save and conflict demos. **Exit demo** keeps the selected date and stored bookings.
+
 Append a query string to the app URL. Combine a mode with `&date=YYYY-MM-DD` to start on a specific day.
 
 | Query              | What to try                                                                                                                                                 |

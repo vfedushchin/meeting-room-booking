@@ -30,6 +30,7 @@ type Props = {
   now: Date;
   events: Booking[];
   free: Span[];
+  autoScroll: boolean;
   unavailable: boolean;
   selected?: Span;
   pick: (s: Span) => void;
@@ -63,6 +64,7 @@ export function Timeline({
   now,
   events,
   free,
+  autoScroll,
   unavailable,
   selected,
   pick,
@@ -88,9 +90,9 @@ export function Timeline({
   }, [selected]);
   useEffect(() => {
     const el = marker.current;
-    if (el && el.getBoundingClientRect().top > innerHeight - 90)
+    if (autoScroll && el && el.getBoundingClientRect().top > innerHeight - 90)
       el.scrollIntoView({ block: "center" });
-  }, [day]);
+  }, [day, autoScroll]);
   const matches = (gap: Span) => !!selected && containsInterval(gap, selected);
   return (
     <>

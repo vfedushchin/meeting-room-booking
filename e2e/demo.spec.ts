@@ -1,0 +1,91 @@
+import { test, expect } from "@playwright/test";
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 21, 17, 55));
+});
+test("a past save-error link guides users to a bookable date, retry and exit", async ({
+  page,
+}) => {
+  await page.goto("./?demo=save-error&date=2026-09-19");
+  const banner = page.getByRole("region", { name: /Demo mode · Save error/ });
+  await expect(banner).toBeInViewport();
+  await expect(banner).toContainText("The first save fails");
+  await banner.getByRole("button", { name: "Find another day" }).click();
+  const create = page.getByRole("button", { name: "New booking" });
+  await expect(create).toBeEnabled();
+  await expect(page).toHaveURL(/demo=save-error/);
+  const date = new URL(page.url()).searchParams.get("date");
+  await create.click();
+  const title = page.getByLabel("Meeting title");
+  await title.fill("Demo booking");
+  const submit = page.getByRole("button", { name: "Create booking" });
+  await submit.click();
+  await expect(page.getByText(/Could not save/)).toBeVisible();
+  await expect(title).toHaveValue("Demo booking");
+  await submit.click();
+  await expect(page.getByText("Demo booking", { exact: true })).toBeVisible();
+  await banner.getByRole("link", { name: "Exit demo" }).click();
+  await expect(page.getByText("Demo booking", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Demo mode ·/)).toHaveCount(0);
+  const params = new URL(page.url()).searchParams;
+  expect(params.get("date")).toBe(date);
+  expect(params.has("demo")).toBe(false);
+});
+test("loading error explains Retry and does not repeat on navigation", async ({
+  page,
+}) => {
+  await page.goto("./?demo=load-error");
+  const banner = page.getByRole("region", {
+    name: /Demo mode · Loading error/,
+  });
+  await expect(banner).toContainText("Select Retry");
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(page.getByText("Daily standup")).toBeVisible();
+  await page.getByLabel("Next day").click();
+  await expect(page.getByText("Team sync")).toBeVisible();
+  await expect(banner).toBeVisible();
+});
+test("slow demo explains the delay while loading and submitting", async ({
+  page,
+}) => {
+  await page.goto("./?demo=slow&date=2026-12-22");
+  const banner = page.getByRole("region", {
+    name: /Demo mode · Slow connection/,
+  });
+  await expect(banner).toContainText("2.2 seconds");
+  await expect(page.getByLabel("Loading schedule")).toBeVisible();
+  await page.getByRole("button", { name: "New booking" }).click();
+  await page.getByRole("button", { name: "Create booking" }).click();
+  await expect(page.getByText("Saving…")).toBeDisabled();
+  await expect(page.getByText("Untitled meeting", { exact: true })).toBeVisible(
+    { timeout: 10000 },
+  );
+});
+test("conflict instructions remain visible late in the day and lead to a successful retry", async ({
+  page,
+}) => {
+  await page.goto("./?demo=conflict");
+  const banner = page.getByRole("region", {
+    name: /Demo mode · Booking conflict/,
+  });
+  await expect(banner).toContainText("409");
+  await banner.getByRole("button", { name: "Find another day" }).click();
+  await page.getByRole("button", { name: "New booking" }).click();
+  await page.getByLabel("Meeting title").fill("Rescheduled");
+  const submit = page.getByRole("button", { name: "Create booking" });
+  await submit.click();
+  await expect(page.getByText(/just booked/)).toBeVisible();
+  await expect(page.getByLabel("Meeting title")).toHaveValue("Rescheduled");
+  await page
+    .getByRole("dialog")
+    .getByText("10:00 – 10:30", { exact: true })
+    .click();
+  await submit.click();
+  await expect(page.getByText("Rescheduled", { exact: true })).toBeVisible();
+});
+test("normal and unrecognized links show no demo banner", async ({ page }) => {
+  for (const path of ["./", "./?demo=unknown"]) {
+    await page.goto(path);
+    await expect(page.getByText("Daily standup")).toBeVisible();
+    await expect(page.getByText(/Demo mode ·/)).toHaveCount(0);
+  }
+});

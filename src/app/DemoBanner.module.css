@@ -1,0 +1,53 @@
+.banner {
+  margin-top: 20px;
+  border: 1px solid #c7d2fe;
+  background: var(--light);
+  border-radius: 12px;
+  padding: 16px 20px;
+  color: #312e81;
+  line-height: 1.5;
+}
+.heading,
+.hint {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.heading h2 {
+  font-size: 16px;
+  letter-spacing: -0.3px;
+}
+.heading a {
+  margin-inline-start: auto;
+  color: #3730a3;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.banner p {
+  margin: 6px 0 0;
+  max-width: 94ch;
+}
+.banner small {
+  margin-top: 6px;
+}
+.hint {
+  margin: 10px 0;
+  font-weight: 600;
+}
+.hint button {
+  color: #3730a3;
+  border-color: #a5b4fc;
+}
+@media (max-width: 767px) {
+  .banner {
+    padding: 12px;
+    margin-top: 12px;
+  }
+  .heading h2 {
+    font-size: 15px;
+  }
+  .banner small {
+    font-size: 14px;
+  }
+}

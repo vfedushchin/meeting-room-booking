@@ -1,3 +1,4 @@
+import { getDemoMode, slowDelayMs } from "../shared/lib/demo";
 import { http, delay, HttpResponse } from "msw";
 import {
   type Booking,
@@ -17,7 +18,7 @@ const fail = (
   fields?: Record<string, string>,
 ) => HttpResponse.json({ code, message, fields }, { status });
 export function handlers(
-  mode = new URLSearchParams(location.search).get("demo"),
+  mode = getDemoMode(),
   clock = () => new Date(),
   latency = 280,
 ) {
@@ -29,7 +30,7 @@ export function handlers(
   }
 
   async function respond(action: (now: Date) => Response) {
-    await delay(mode === "slow" ? 2200 : latency);
+    await delay(mode === "slow" ? slowDelayMs : latency);
     try {
       return action(clock());
     } catch {

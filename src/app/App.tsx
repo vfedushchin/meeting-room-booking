@@ -37,6 +37,8 @@ import { useNow } from "../shared/lib/useNow";
 import { Confirm } from "../shared/ui/Confirm";
 import { duration, range } from "../bookings/ui/display";
 
+import { DemoBanner } from "./DemoBanner";
+import { getDemoMode } from "../shared/lib/demo";
 import room from "./room.svg";
 import "react-day-picker/style.css";
 import "./styles.css";
@@ -71,6 +73,7 @@ function Summary({ events }: { events: Booking[] }) {
 }
 export function App() {
   const now = useNow();
+  const demo = getDemoMode();
   const dateButton = useRef<HTMLButtonElement>(null);
   const [day, setDay] = useState(currentDay);
   const [month, setMonth] = useState(() => parseISO(day));
@@ -88,11 +91,16 @@ export function App() {
       : undefined;
   const proposedBooking =
     events && free[0] ? (chosen ?? suggest(free[0])) : undefined;
+  // Old demo links may point months into the past. Search from today in that case.
+  const searchAfter = demo && day < dayOf(now) ? shift(dayOf(now), -1) : day;
   const search = useQuery({
-    ...schedule(shift(day, 1), shift(day, searchDays)),
+    ...schedule(shift(searchAfter, 1), shift(searchAfter, searchDays)),
     enabled: !!events && !query.isError && !proposedBooking,
   });
-  const next = search.data && nextDay(day, { bookings: search.data, now });
+  const next =
+    !search.isError &&
+    search.data &&
+    nextDay(searchAfter, { bookings: search.data, now });
   function go(d: string) {
     setDay(d);
     setMonth(parseISO(d));
@@ -169,6 +177,16 @@ export function App() {
           </div>
         </div>
       </header>
+      {demo && (
+        <div className={styles.wrap}>
+          <DemoBanner
+            mode={demo}
+            day={day}
+            unavailable={!!events && !query.isError && !proposedBooking}
+            onChangeDay={next ? () => go(next) : undefined}
+          />
+        </div>
+      )}
       <main className={styles.wrap}>
         <aside>
           <section className={styles.info}>
@@ -249,6 +267,7 @@ export function App() {
               day={day}
               now={now}
               events={events}
+              autoScroll={!demo}
               unavailable={query.isError}
               free={free}
               selected={chosen}
