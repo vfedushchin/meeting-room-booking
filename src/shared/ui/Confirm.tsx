@@ -1,3 +1,4 @@
+import styles from "./Dialog.module.css";
 import * as Alert from "@radix-ui/react-alert-dialog";
 export function Confirm({
   title,
@@ -20,8 +21,8 @@ export function Confirm({
       }}
     >
       <Alert.Portal>
-        <Alert.Overlay className="shade" />
-        <Alert.Content className="dialog">
+        <Alert.Overlay className={styles.shade} />
+        <Alert.Content className={styles.dialog}>
           <Alert.Title>{title}</Alert.Title>
           <Alert.Description>{body}</Alert.Description>
           <footer>

@@ -1,5 +1,7 @@
 import {
   bookingSchema,
+  workingDay,
+  bookingDuration,
   shift,
   time,
   type Booking,
@@ -29,8 +31,12 @@ export function read(today: string) {
     add(n, 570, 600, "Daily standup");
     add(n, 810, 870, "Team sync");
   }
-  for (let n = 540; n < 1080; n += 120)
-    add(3, n, Math.min(n + 120, 1080), "Workshop");
+  for (
+    let n: number = workingDay.start;
+    n < workingDay.end;
+    n += bookingDuration.max
+  )
+    add(3, n, Math.min(n + bookingDuration.max, workingDay.end), "Workshop");
   write(items);
   return items;
 }

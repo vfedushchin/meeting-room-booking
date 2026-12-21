@@ -1,5 +1,6 @@
 import { http, delay, HttpResponse } from "msw";
 import {
+  type Booking,
   dateSchema,
   dayOf,
   draftSchema,
@@ -26,95 +27,11 @@ export function handlers(
     mode = null;
     return true;
   }
-  async function handle({ request }: { request: Request }) {
-    await delay(mode === "slow" ? 2200 : latency);
-    const url = new URL(request.url);
-    try {
-      const payload =
-        request.method === "PATCH" || request.method === "POST"
-          ? await request.json().catch(() => null)
-          : null;
-      const now = clock();
-      if (url.pathname.endsWith("/demo/reset")) {
-        localStorage.removeItem(storageKey);
-        read(dayOf(now));
-        return new HttpResponse(null, { status: 204 });
-      }
-      const list = read(dayOf(now));
-      if (request.method === "GET") {
-        if (once("load-error"))
-          return fail(500, "INTERNAL_ERROR", "Unable to load schedule.");
-        const q = url.searchParams;
-        const from = q.get("date") ?? q.get("from"),
-          to = q.get("date") ?? q.get("to");
-        if (
-          !from ||
-          !to ||
-          !dateSchema.safeParse(from).success ||
-          !dateSchema.safeParse(to).success ||
-          to < from
-        )
-          return fail(400, "VALIDATION_ERROR", "Invalid date range.");
-        return HttpResponse.json(
-          list
-            .filter((b) => b.date >= from && b.date <= to)
-            .sort((a, b) => a.start.localeCompare(b.start)),
-        );
-      }
-      const create = request.method === "POST";
-      const current = create
-        ? undefined
-        : list.find((b) => b.id === url.pathname.split("/").pop());
-      if (!create && !current)
-        return fail(404, "BOOKING_NOT_FOUND", "This booking no longer exists.");
-      if (current && status(current, now) !== "Upcoming")
-        return fail(
-          409,
-          "BOOKING_STARTED",
-          "This meeting has already started.",
-        );
-      const others = list.filter((b) => b !== current);
-      if (request.method === "DELETE") {
-        if (once("save-error"))
-          return fail(500, "INTERNAL_ERROR", "Could not delete. Please retry.");
-        write(others);
-        return new HttpResponse(null, { status: 204 });
-      }
 
-      const parsed = draftSchema.safeParse(
-        current && payload && typeof payload === "object"
-          ? { ...current, ...payload }
-          : payload,
-      );
-      if (!parsed.success)
-        return fail(
-          400,
-          "VALIDATION_ERROR",
-          "Check your booking details.",
-          Object.fromEntries(
-            parsed.error.issues.map((i) => [i.path[0], i.message]),
-          ),
-        );
-      const b = { ...parsed.data, id: current?.id ?? crypto.randomUUID() };
-      const issue = validate(b, others, now);
-      if (issue?.field === "conflict")
-        return fail(409, "BOOKING_CONFLICT", issue.message);
-      if (issue)
-        return fail(400, "VALIDATION_ERROR", issue.message, {
-          [issue.field]: issue.message,
-        });
-      if (once("save-error"))
-        return fail(500, "INTERNAL_ERROR", "Could not save. Please retry.");
-      if (create && once("conflict")) {
-        write([...list, { ...b, title: "Team meeting" }]);
-        return fail(
-          409,
-          "BOOKING_CONFLICT",
-          "This time was just booked. Choose another interval.",
-        );
-      }
-      write([...others, b]);
-      return HttpResponse.json(b, { status: create ? 201 : 200 });
+  async function respond(action: (now: Date) => Response) {
+    await delay(mode === "slow" ? 2200 : latency);
+    try {
+      return action(clock());
     } catch {
       return fail(
         500,
@@ -123,12 +40,116 @@ export function handlers(
       );
     }
   }
+  function reset(now: Date) {
+    localStorage.removeItem(storageKey);
+    read(dayOf(now));
+    return new HttpResponse(null, { status: 204 });
+  }
+  function listBookings(request: Request, now: Date) {
+    const list = read(dayOf(now));
+    const url = new URL(request.url);
+    if (once("load-error"))
+      return fail(500, "INTERNAL_ERROR", "Unable to load schedule.");
+    const q = url.searchParams;
+    const from = q.get("date") ?? q.get("from"),
+      to = q.get("date") ?? q.get("to");
+    if (
+      !from ||
+      !to ||
+      !dateSchema.safeParse(from).success ||
+      !dateSchema.safeParse(to).success ||
+      to < from
+    )
+      return fail(400, "VALIDATION_ERROR", "Invalid date range.");
+    return HttpResponse.json(
+      list
+        .filter((b) => b.date >= from && b.date <= to)
+        .sort((a, b) => a.start.localeCompare(b.start)),
+    );
+  }
+  function withUpcoming(
+    id: string,
+    now: Date,
+    apply: (current: Booking, others: Booking[]) => Response,
+  ) {
+    const list = read(dayOf(now));
+    const current = list.find((b) => b.id === id);
+    if (!current)
+      return fail(404, "BOOKING_NOT_FOUND", "This booking no longer exists.");
+    if (status(current, now) !== "Upcoming")
+      return fail(409, "BOOKING_STARTED", "This meeting has already started.");
+    const others = list.filter((b) => b !== current);
+
+    return apply(current, others);
+  }
+  function deleteBooking(_current: Booking, others: Booking[]) {
+    if (once("save-error"))
+      return fail(500, "INTERNAL_ERROR", "Could not delete. Please retry.");
+    write(others);
+    return new HttpResponse(null, { status: 204 });
+  }
+
+  function save(
+    payload: unknown,
+    now: Date,
+    others: Booking[],
+    current?: Booking,
+  ) {
+    const parsed = draftSchema.safeParse(
+      current && payload && typeof payload === "object"
+        ? { ...current, ...payload }
+        : payload,
+    );
+    if (!parsed.success)
+      return fail(
+        400,
+        "VALIDATION_ERROR",
+        "Check your booking details.",
+        Object.fromEntries(
+          parsed.error.issues.map((i) => [i.path[0], i.message]),
+        ),
+      );
+    const b = { ...parsed.data, id: current?.id ?? crypto.randomUUID() };
+    const issue = validate(b, others, now);
+    if (issue?.field === "conflict")
+      return fail(409, "BOOKING_CONFLICT", issue.message);
+    if (issue)
+      return fail(400, "VALIDATION_ERROR", issue.message, {
+        [issue.field]: issue.message,
+      });
+    if (once("save-error"))
+      return fail(500, "INTERNAL_ERROR", "Could not save. Please retry.");
+    if (!current && once("conflict")) {
+      write([...others, { ...b, title: "Team meeting" }]);
+      return fail(
+        409,
+        "BOOKING_CONFLICT",
+        "This time was just booked. Choose another interval.",
+      );
+    }
+    write([...others, b]);
+    return HttpResponse.json(b, { status: current ? 200 : 201 });
+  }
   const path = base + "bookings";
   return [
-    http.get(path, handle),
-    http.post(path, handle),
-    http.patch(path + "/:id", handle),
-    http.delete(path + "/:id", handle),
-    http.post(base + "demo/reset", handle),
+    http.get(path, ({ request }) =>
+      respond((now) => listBookings(request, now)),
+    ),
+    http.post(path, async ({ request }) => {
+      const body = await request.json().catch(() => null);
+      return respond((now) => save(body, now, read(dayOf(now))));
+    }),
+    http.patch(path + "/:id", async ({ request, params }) => {
+      const body = await request.json().catch(() => null);
+      return respond((now) =>
+        withUpcoming(String(params.id), now, (current, others) =>
+          save(body, now, others, current),
+        ),
+      );
+    }),
+    http.delete(path + "/:id", ({ params }) =>
+      respond((now) => withUpcoming(String(params.id), now, deleteBooking)),
+    ),
+    http.post(base + "demo/reset", () => respond(reset)),
   ];
 }

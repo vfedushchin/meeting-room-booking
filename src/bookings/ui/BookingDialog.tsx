@@ -1,3 +1,5 @@
+import dialog from "../../shared/ui/Dialog.module.css";
+import styles from "./BookingDialog.module.css";
 import { useState, useRef } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useForm, useWatch } from "react-hook-form";
@@ -11,6 +13,9 @@ import { duration, range } from "../../shared/lib/display";
 import { save, remove, schedule } from "../api/bookings";
 import {
   alternatives,
+  bookingDuration,
+  validDuration,
+  shortcutStep,
   dateSchema,
   draftSchema,
   dayOf,
@@ -36,8 +41,13 @@ function starts(free: Span[]) {
   const all = new Set<number>();
   for (const { start, end } of free) {
     all.add(start);
-    for (let n = Math.ceil(start / 15) * 15; n <= end - 30; n += 15) all.add(n);
-    all.add(end - 30);
+    for (
+      let n = Math.ceil(start / shortcutStep) * shortcutStep;
+      n <= end - bookingDuration.min;
+      n += shortcutStep
+    )
+      all.add(n);
+    all.add(end - bookingDuration.min);
   }
   return [...all];
 }
@@ -48,7 +58,7 @@ export function BookingDialog({ item, day, now, close }: Props) {
     () => !!original && status(original, new Date()) !== "Upcoming",
   );
   const [confirm, setConfirm] = useState<"delete" | "discard">();
-  const [touched, touch] = useState(false);
+  const [showRules, setShowRules] = useState(false);
   const [opener] = useState(() => document.activeElement);
   const client = useQueryClient();
   const {
@@ -56,8 +66,7 @@ export function BookingDialog({ item, day, now, close }: Props) {
     control,
     handleSubmit,
     setValue,
-    setError,
-    formState: { errors, isDirty },
+    formState: { errors, isDirty, touchedFields, isSubmitted },
   } = useForm<Draft>({
     defaultValues:
       "id" in item
@@ -77,14 +86,23 @@ export function BookingDialog({ item, day, now, close }: Props) {
     mode: "onTouched",
   });
   const values = useWatch({ control }) as Draft;
+  const lastDuration = useRef<number>(
+    lengthOf("id" in item ? span(item) : item),
+  );
+  const [submittedAt, setSubmittedAt] = useState(now);
   const validDay = dateSchema.safeParse(values.date).success;
   const query = useQuery({ ...schedule(values.date), enabled: validDay });
   const free = gaps(values.date, query.data ?? [], now, original?.id);
   const wanted = span(values);
-  const size = lengthOf(wanted);
+  const size = values.start && values.end ? lengthOf(wanted) : 0;
   const issue =
     query.data && draftSchema.safeParse(values).success
-      ? validate(values, query.data, now, original?.id)
+      ? validate(
+          values,
+          query.data,
+          submittedAt > now ? submittedAt : now,
+          original?.id,
+        )
       : undefined;
   const submitting = useRef(false);
   const mutation = useMutation({
@@ -105,12 +123,6 @@ export function BookingDialog({ item, day, now, close }: Props) {
       close(result?.date);
     },
     onError: async (error) => {
-      if (error instanceof ApiError && error.fields) {
-        for (const name of ["title", "date", "start", "end"] as const) {
-          if (error.fields[name])
-            setError(name, { message: error.fields[name] });
-        }
-      }
       if (
         error instanceof ApiError &&
         ["BOOKING_CONFLICT", "BOOKING_STARTED", "BOOKING_NOT_FOUND"].includes(
@@ -131,12 +143,16 @@ export function BookingDialog({ item, day, now, close }: Props) {
   const conflict = issue?.field === "conflict" || code === "BOOKING_CONFLICT";
   const options = alternatives(wanted, free);
   function changeStart(value: string) {
-    setValue("start", value, { shouldDirty: true, shouldValidate: true });
+    if (validDuration(size)) lastDuration.current = size;
+    setValue("start", value, {
+      shouldDirty: true,
+      shouldValidate: !!touchedFields.start || isSubmitted,
+    });
     if (value) {
-      const end = minutes(value) + (size >= 30 && size <= 120 ? size : 60);
+      const end = minutes(value) + lastDuration.current;
       setValue("end", end < 1440 ? time(end) : "", {
         shouldDirty: true,
-        shouldValidate: true,
+        shouldValidate: !!touchedFields.end || isSubmitted,
       });
     }
     mutation.reset();
@@ -147,7 +163,31 @@ export function BookingDialog({ item, day, now, close }: Props) {
       else close();
     }
   }
-  const error = Object.values(errors)[0]?.message;
+  const serverError =
+    mutation.error instanceof ApiError ? mutation.error : undefined;
+  const fieldError = (field: keyof Draft) =>
+    errors[field]?.message ?? serverError?.fields?.[field];
+  const errorField = (["title", "date", "start", "end"] as const).find(
+    fieldError,
+  );
+  const touched =
+    showRules ||
+    isSubmitted ||
+    touchedFields.date ||
+    touchedFields.start ||
+    touchedFields.end;
+  const rule = touched ? issue : undefined;
+  function accessibility(field: keyof Draft) {
+    const invalid = errorField
+      ? field === errorField
+      : rule?.field === field ||
+        ((rule?.field === "conflict" || code === "BOOKING_CONFLICT") &&
+          (field === "start" || field === "end"));
+    return {
+      "aria-invalid": !!invalid,
+      "aria-describedby": invalid ? "validation" : undefined,
+    };
+  }
   return (
     <Dialog.Root
       open
@@ -156,14 +196,17 @@ export function BookingDialog({ item, day, now, close }: Props) {
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="shade" />
+        <Dialog.Overlay className={dialog.shade} />
         <Dialog.Content
-          className="dialog form"
+          className={`${dialog.dialog} ${styles.form}`}
           onCloseAutoFocus={(e) => {
             if (opener instanceof HTMLElement && opener.isConnected) {
               e.preventDefault();
               opener.focus();
-            } else document.querySelector<HTMLButtonElement>(".date")?.focus();
+            } else
+              document
+                .querySelector<HTMLButtonElement>("#schedule-date")
+                ?.focus();
           }}
         >
           <div className="row">
@@ -182,7 +225,7 @@ export function BookingDialog({ item, day, now, close }: Props) {
           {readonly && (
             <p>
               This meeting has{" "}
-              {original && status(original, now) === "Ended"
+              {original && status(original, now) === "Past"
                 ? "ended"
                 : "started"}{" "}
               and is read-only.
@@ -191,7 +234,7 @@ export function BookingDialog({ item, day, now, close }: Props) {
           <form
             noValidate
             onSubmit={handleSubmit((d) => {
-              touch(true);
+              setShowRules(true);
               if (
                 !submitting.current &&
                 !busy &&
@@ -200,13 +243,9 @@ export function BookingDialog({ item, day, now, close }: Props) {
                 query.data &&
                 !query.isError
               ) {
-                const issue = validate(d, query.data, new Date(), original?.id);
-                if (issue) {
-                  setError(issue.field === "conflict" ? "start" : issue.field, {
-                    message: issue.message,
-                  });
-                  return;
-                }
+                const instant = new Date();
+                setSubmittedAt(instant);
+                if (validate(d, query.data, instant, original?.id)) return;
                 submitting.current = true;
                 mutation.mutate(d);
               }
@@ -214,7 +253,6 @@ export function BookingDialog({ item, day, now, close }: Props) {
           >
             <fieldset
               disabled={readonly || busy || stale}
-              onBlur={() => touch(true)}
               onChange={() => {
                 if (!stale) mutation.reset();
               }}
@@ -224,7 +262,7 @@ export function BookingDialog({ item, day, now, close }: Props) {
                 <input
                   placeholder="Untitled meeting"
                   maxLength={100}
-                  aria-describedby="validation"
+                  {...accessibility("title")}
                   {...register("title")}
                 />
               </label>
@@ -232,7 +270,7 @@ export function BookingDialog({ item, day, now, close }: Props) {
                 Date
                 <input
                   type="date"
-                  aria-describedby="validation"
+                  {...accessibility("date")}
                   {...register("date")}
                 />
               </label>
@@ -241,7 +279,7 @@ export function BookingDialog({ item, day, now, close }: Props) {
                   Start
                   <input
                     type="time"
-                    aria-describedby="validation"
+                    {...accessibility("start")}
                     {...register("start")}
                     onChange={(e) => changeStart(e.target.value)}
                   />
@@ -250,21 +288,27 @@ export function BookingDialog({ item, day, now, close }: Props) {
                   End
                   <input
                     type="time"
-                    aria-describedby="validation"
+                    {...accessibility("end")}
                     {...register("end")}
                   />
                 </label>
               </div>
               {!readonly && (
-                <div className="quick">
-                  {[30, 45, 60, 90, 120].map((n) => (
+                <div className={styles.quick}>
+                  {[
+                    bookingDuration.min,
+                    45,
+                    bookingDuration.preferred,
+                    90,
+                    bookingDuration.max,
+                  ].map((n) => (
                     <button
                       type="button"
                       key={n}
                       disabled={!values.start || wanted.start + n >= 1440}
                       aria-pressed={size === n}
                       onClick={() => {
-                        touch(true);
+                        setShowRules(true);
                         mutation.reset();
                         setValue("end", time(wanted.start + n), {
                           shouldValidate: true,
@@ -285,7 +329,10 @@ export function BookingDialog({ item, day, now, close }: Props) {
                 <select
                   aria-label="Available starts"
                   value=""
-                  onChange={(e) => changeStart(e.target.value)}
+                  onChange={(e) => {
+                    setShowRules(true);
+                    changeStart(e.target.value);
+                  }}
                 >
                   <option value="" disabled>
                     Available start times
@@ -298,9 +345,9 @@ export function BookingDialog({ item, day, now, close }: Props) {
             </fieldset>
             <div role="alert" id="validation">
               {!readonly &&
-                (error ||
+                ((errorField && fieldError(errorField)) ||
                   mutation.error?.message ||
-                  (touched && issue?.message))}
+                  rule?.message)}
             </div>
             {validDay && query.isPending && (
               <p role="status">Checking availability…</p>
@@ -311,7 +358,7 @@ export function BookingDialog({ item, day, now, close }: Props) {
               </button>
             )}
             {!readonly && !busy && conflict && touched && !stale && (
-              <div className="quick">
+              <div className={styles.quick}>
                 {options.length
                   ? "Available alternatives"
                   : "No matching openings on this day."}
@@ -337,7 +384,7 @@ export function BookingDialog({ item, day, now, close }: Props) {
                   onClick={() => {
                     setCopy(true);
                     mutation.reset();
-                    touch(true);
+                    setShowRules(true);
                     setValue(
                       "date",
                       dayOf(now) > values.date ? dayOf(now) : values.date,

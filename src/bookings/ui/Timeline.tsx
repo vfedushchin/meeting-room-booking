@@ -1,3 +1,4 @@
+import styles from "./Timeline.module.css";
 import { useEffect, useRef, useState } from "react";
 import {
   Check,
@@ -10,6 +11,10 @@ import {
 } from "lucide-react";
 import {
   dayOf,
+  workingDay,
+  bookingDuration,
+  shortcutStep,
+  containsInterval,
   lengthOf,
   span,
   status,
@@ -29,8 +34,10 @@ type Props = {
   pick: (s: Span) => void;
   open: (s: Span | Booking) => void;
 };
-const pixelsPerMinute = 96 / 60;
-const position = (s: Span, inset = 0, origin = 540) => ({
+const hourHeight = 96;
+const pixelsPerMinute = hourHeight / 60;
+const hours = lengthOf(workingDay) / 60;
+const position = (s: Span, inset = 0, origin: number = workingDay.start) => ({
   top: (s.start - origin) * pixelsPerMinute + inset,
   height: lengthOf(s) * pixelsPerMinute - 2 * inset,
 });
@@ -41,7 +48,7 @@ function hoverPosition(hint: Span, gap: Span, selected?: Span) {
   const before = hint.start < selected.start;
   const edge = before ? selected.start : selected.end;
   const height = Math.max(
-    24,
+    shortcutStep * pixelsPerMinute,
     (before ? edge - hint.start : hint.end - edge) * pixelsPerMinute,
   );
   return {
@@ -63,7 +70,8 @@ export function Timeline({
   const marker = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<number>();
   const clock = now.getHours() * 60 + now.getMinutes();
-  const active = day === dayOf(now) && clock >= 540 && clock < 1080;
+  const active =
+    day === dayOf(now) && clock >= workingDay.start && clock < workingDay.end;
   useEffect(() => {
     const el = preview.current;
     if (!el) return;
@@ -81,12 +89,11 @@ export function Timeline({
     if (el && el.getBoundingClientRect().top > innerHeight - 90)
       el.scrollIntoView({ block: "center" });
   }, [day]);
-  const matches = (g: Span) =>
-    !!selected && g.start <= selected.start && g.end >= selected.end;
+  const matches = (g: Span) => !!selected && containsInterval(g, selected);
   return (
     <>
       {free.length > 0 && (
-        <div className="offers">
+        <div className={styles.offers}>
           {free.map((g) => (
             <button
               key={g.start}
@@ -105,11 +112,37 @@ export function Timeline({
       {!events.length && free.length > 0 && (
         <small>No bookings yet. Choose a time below.</small>
       )}
-      <section className="timeline" aria-label="Day schedule">
-        <div className="grid">
-          {Array.from({ length: 10 }, (_, i) => (
-            <div key={i} className="hour" style={{ top: i * 96 }}>
-              <span>{time(540 + i * 60)}</span>
+      <section className={styles.timeline} aria-label="Day schedule">
+        <div className={styles.grid} style={{ height: hours * hourHeight }}>
+          {day <= dayOf(now) && (
+            <div
+              className={styles.elapsed}
+              aria-hidden="true"
+              style={{
+                height:
+                  day < dayOf(now)
+                    ? "100%"
+                    : Math.max(
+                        0,
+                        Math.min(
+                          hours * hourHeight,
+                          (clock - workingDay.start) * pixelsPerMinute,
+                        ),
+                      ),
+              }}
+            />
+          )}
+          {Array.from({ length: hours + 1 }, (_, i) => (
+            <div
+              key={i}
+              className={styles.hour}
+              data-full-hour={i < hours || undefined}
+              style={{
+                top: i * hourHeight,
+                height: i < hours ? hourHeight : 0,
+              }}
+            >
+              <span>{time(workingDay.start + i * 60)}</span>
             </div>
           ))}
           {free.map((g) => {
@@ -122,16 +155,23 @@ export function Timeline({
                 g.start +
                 (e.clientY - e.currentTarget.getBoundingClientRect().top) /
                   pixelsPerMinute;
-              let start = Math.round(n / 15) * 15;
+              let start = Math.round(n / shortcutStep) * shortcutStep;
               if (selected && matches(g)) {
-                if (n < selected.start && start >= selected.start) start -= 15;
+                if (n < selected.start && start >= selected.start)
+                  start -= shortcutStep;
                 if (n >= selected.end) start = Math.max(start, selected.end);
               }
-              return Math.max(g.start, Math.min(g.end - 30, start));
+              return Math.max(
+                g.start,
+                Math.min(g.end - bookingDuration.min, start),
+              );
             }
             return (
               <button
-                className={matches(g) ? "gap selected" : "gap"}
+                data-testid="free-interval"
+                className={
+                  matches(g) ? `${styles.gap} ${styles.selected}` : styles.gap
+                }
                 key={g.start}
                 style={position(g)}
                 onPointerMove={(e) => {
@@ -144,7 +184,7 @@ export function Timeline({
                 }}
               >
                 <span
-                  className={hint ? "gapPreview" : undefined}
+                  className={hint ? styles.gapPreview : undefined}
                   style={hint ? hoverPosition(hint, g, selected) : undefined}
                 >
                   <Plus />
@@ -161,11 +201,13 @@ export function Timeline({
             return (
               <button
                 key={b.id}
-                className={
-                  "meeting color" +
-                  ((i % 4) + 1) +
-                  (state === "Ended" ? " past" : "")
-                }
+                className={[
+                  styles.meeting,
+                  styles["color" + ((i % 4) + 1)],
+                  state === "Past" && styles.past,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
                 style={position(span(b), 2)}
                 onClick={() => open(b)}
               >
@@ -177,14 +219,18 @@ export function Timeline({
                   <small>{range(span(b))}</small>
                 </div>
                 <span>
-                  {state === "Upcoming" ? duration(lengthOf(span(b))) : state}
+                  {state === "Upcoming"
+                    ? duration(lengthOf(span(b)))
+                    : state === "Past"
+                      ? "Ended"
+                      : state}
                 </span>
               </button>
             );
           })}
           {selected && (
             <button
-              className="proposal"
+              className={styles.proposal}
               ref={preview}
               style={position(selected, 2)}
               onClick={() => open(selected)}
@@ -196,8 +242,8 @@ export function Timeline({
           {active && (
             <div
               ref={marker}
-              className="now"
-              style={{ top: (clock - 540) * pixelsPerMinute }}
+              className={styles.now}
+              style={{ top: (clock - workingDay.start) * pixelsPerMinute }}
             >
               <span>{time(clock)}</span>
             </div>

@@ -74,7 +74,7 @@ test("hover previews only the booking under the pointer", async ({ page }) => {
   await page.goto("./?date=2026-12-22");
   const gap = page
     .getByRole("region", { name: "Day schedule" })
-    .locator(".gap")
+    .getByTestId("free-interval")
     .nth(1);
   await gap.hover({ position: { x: 24, y: 96 } });
   await gap.evaluate((el) =>
@@ -103,13 +103,13 @@ test("hover previews stay readable beside a selected booking", async ({
   page,
 }) => {
   await page.goto("./?date=2026-12-22");
-  const gap = page.locator(".timeline .gap").nth(1);
+  const gap = page.getByTestId("free-interval").nth(1);
   await gap.click({ position: { x: 24, y: 72 } });
   const chosen = page.getByText("10:45 – 11:45 · Book room");
   await expect(chosen).toBeVisible();
   for (const y of [24, 48, 68]) {
     await gap.hover({ position: { x: 24, y } });
-    const hint = gap.locator(".gapPreview");
+    const hint = gap.locator("span");
     await expect(hint).toHaveText(
       y === 24 ? "Book 10:15 – 11:15" : "Book 10:30 – 11:30",
     );
@@ -122,7 +122,48 @@ test("hover previews stay readable beside a selected booking", async ({
     ).toBe(true);
   }
   await gap.hover({ position: { x: 24, y: 170 } });
-  await expect(gap.locator(".gapPreview")).toHaveText("Book 11:45 – 12:45");
+  await expect(gap.locator("span")).toHaveText("Book 11:45 – 12:45");
   await chosen.click();
   await expect(page.getByLabel("Start", { exact: true })).toHaveValue("10:45");
+});
+test("keyboard date selection preserves focus", async ({ page }, info) => {
+  const compact = info.project.name !== "1280";
+  await page.goto("./");
+  if (compact)
+    await page
+      .getByRole("button", { name: "Monday, December 21", exact: true })
+      .click();
+  const today = page.getByRole("button", { name: /Monday, December 21st/ });
+  await today.press("ArrowRight");
+  const tomorrow = page.getByRole("button", { name: /Tuesday, December 22nd/ });
+  await expect(tomorrow).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Team sync")).toBeVisible();
+  await expect(
+    compact
+      ? page.getByRole("button", { name: "Tuesday, December 22", exact: true })
+      : tomorrow,
+  ).toBeFocused();
+});
+test("manual re-entry keeps the duration and releases a corrected conflict", async ({
+  page,
+}) => {
+  await page.goto("./");
+  await page.getByText("1:1 meeting").click();
+  const start = page.getByLabel("Start", { exact: true });
+  await start.fill("");
+  await expect(page.getByText(/Invalid time/)).toHaveCount(0);
+  await page.getByLabel("End", { exact: true }).focus();
+  await expect(start).toHaveAccessibleDescription(/Invalid time/);
+  await start.fill("14:45");
+  const end = page.getByLabel("End", { exact: true });
+  await expect(end).toHaveValue("15:30");
+  await page.getByText("Save changes").click();
+  await expect(page.getByText(/Another booking overlaps/)).toBeVisible();
+  await start.fill("15:00");
+  await expect(end).toHaveValue("15:45");
+  await expect(page.getByText(/Another booking overlaps/)).toHaveCount(0);
+  await page.getByText("Save changes").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("15:00 – 15:45", { exact: true })).toBeVisible();
 });

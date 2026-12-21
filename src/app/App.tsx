@@ -18,6 +18,9 @@ import {
 import { schedule, reset } from "../bookings/api/bookings";
 import {
   dayOf,
+  workingDay,
+  containsInterval,
+  searchDays,
   dateSchema,
   shift,
   gaps,
@@ -47,15 +50,15 @@ function currentDay() {
 function Summary({ events }: { events: Booking[] }) {
   const booked = events.reduce((sum, b) => sum + lengthOf(span(b)), 0);
   return (
-    <section className="stats">
+    <section className={styles.stats}>
       <h3>Day overview</h3>
-      <div className="meter">
-        <div style={{ width: booked / 5.4 + "%" }} />
+      <div className={styles.meter}>
+        <div style={{ width: (100 * booked) / lengthOf(workingDay) + "%" }} />
       </div>
       {Object.entries({
         Meetings: events.length,
         Booked: duration(booked),
-        Free: duration(540 - booked),
+        Free: duration(lengthOf(workingDay) - booked),
       }).map(([name, value]) => (
         <div key={name} className="row">
           <small>{name}</small>
@@ -68,6 +71,7 @@ function Summary({ events }: { events: Booking[] }) {
 export function App() {
   const now = useNow();
   const [day, setDay] = useState(currentDay);
+  const [month, setMonth] = useState(() => parseISO(day));
   const [selection, pick] = useState<Span>();
   const [editing, open] = useState<Span | Booking>();
   const [calendar, setCalendar] = useState(false);
@@ -77,18 +81,19 @@ export function App() {
   const events = query.data;
   const free = gaps(day, events ?? [], now);
   const chosen =
-    selection &&
-    free.some((g) => g.start <= selection.start && g.end >= selection.end)
+    selection && free.some((g) => containsInterval(g, selection))
       ? selection
       : undefined;
-  const first = events && free[0] ? (chosen ?? suggest(free[0])) : undefined;
+  const proposedBooking =
+    events && free[0] ? (chosen ?? suggest(free[0])) : undefined;
   const search = useQuery({
-    ...schedule(shift(day, 1), shift(day, 30)),
-    enabled: !!events && !first,
+    ...schedule(shift(day, 1), shift(day, searchDays)),
+    enabled: !!events && !proposedBooking,
   });
   const next = search.data && nextDay(day, search.data, now);
   function go(d: string) {
     setDay(d);
+    setMonth(parseISO(d));
     pick(undefined);
     setCalendar(false);
   }
@@ -116,36 +121,36 @@ export function App() {
   });
   const picker = (
     <DayPicker
-      key={day}
       mode="single"
       required
       weekStartsOn={1}
       selected={parseISO(day)}
-      defaultMonth={parseISO(day)}
+      month={month}
+      onMonthChange={setMonth}
       onSelect={(d) => go(dayOf(d))}
       showOutsideDays
     />
   );
   return (
     <>
-      <header>
-        <div className="wrap row">
-          <div className="logo">
+      <header className={styles.header}>
+        <div className={`${styles.wrap} row`}>
+          <div className={styles.logo}>
             <i>
               <CalendarCheck2 />
             </i>
             Roomly
           </div>
-          <strong className="roomName">Boardroom A</strong>
-          <div className="tools">
+          <strong className={styles.roomName}>Boardroom A</strong>
+          <div className={styles.tools}>
             <small>
               <Globe2 />
               Local time
             </small>
             <button
-              className="primary create"
-              disabled={!first}
-              onClick={() => first && open(first)}
+              className={`primary ${styles.create}`}
+              disabled={!proposedBooking}
+              onClick={() => proposedBooking && open(proposedBooking)}
             >
               <Plus />
               {chosen ? "Book " + range(chosen) : "New booking"}
@@ -168,25 +173,25 @@ export function App() {
           </div>
         </div>
       </header>
-      <main className="wrap">
+      <main className={styles.wrap}>
         <aside>
-          <section className="info">
+          <section className={styles.info}>
             <img src={room} alt="" />
             <div>
               <h2>Boardroom A</h2>
               <small>
                 <Clock3 />
-                09:00 – 18:00
+                {range(workingDay)}
               </small>
             </div>
           </section>
-          <section className="calendar">{picker}</section>
+          <section className={styles.calendar}>{picker}</section>
           {events && <Summary events={events} />}
         </aside>
         <article>
-          <div className="datebar row">
+          <div className={`${styles.datebar} row`}>
             <Popover.Root open={calendar} onOpenChange={setCalendar}>
-              <Popover.Trigger className="date">
+              <Popover.Trigger id="schedule-date" className={styles.date}>
                 <CalendarDays />
                 {format(parseISO(day), "EEEE, MMMM d")}
               </Popover.Trigger>
@@ -199,7 +204,7 @@ export function App() {
                 </Popover.Content>
               </Popover.Portal>
             </Popover.Root>
-            <div className="controls">
+            <div className={styles.controls}>
               <button onClick={() => go(dayOf(now))}>Today</button>
               <button
                 aria-label="Previous day"
@@ -215,7 +220,7 @@ export function App() {
           {query.isPending && (
             <section
               role="status"
-              className="skeleton"
+              className={styles.skeleton}
               aria-label="Loading schedule"
             />
           )}
@@ -225,7 +230,7 @@ export function App() {
               <button onClick={() => query.refetch()}>Retry</button>
             </section>
           )}
-          {events && !first && (
+          {events && !proposedBooking && (
             <section className={styles.message} aria-live="polite">
               {day < dayOf(now) ? "Past date" : "No availability left"}
               {search.isPending ? (
@@ -238,7 +243,7 @@ export function App() {
                   <ChevronRight />
                 </button>
               ) : (
-                "No opening in the next 30 days."
+                `No opening in the next ${searchDays} days.`
               )}
             </section>
           )}

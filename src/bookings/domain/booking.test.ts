@@ -1,3 +1,4 @@
+import { fullDay } from "../../test/fullDay";
 import { it, expect } from "vitest";
 import {
   validate,
@@ -41,7 +42,7 @@ it("excludes self but checks other meetings on moves", () => {
 });
 it("uses seconds and exact boundaries", () => {
   expect(status(b(600, 660), now)).toBe("Ongoing");
-  expect(status(b(540, 600), now)).toBe("Ended");
+  expect(status(b(540, 600), now)).toBe("Past");
   expect(validate(b(600, 660), [], now)).toBeDefined();
   expect(gaps(date, [], now)).toEqual([{ start: 601, end: 1080 }]);
   expect(gaps(date, [b(600, 637), b(670, 720)], now)[0]).toEqual({
@@ -51,9 +52,7 @@ it("uses seconds and exact boundaries", () => {
   expect(gaps(shift(date, -1), [], now)).toEqual([]);
 });
 it("finds the next opening and preserves duration", () => {
-  const full = [540, 660, 780, 900, 1020].map((n) =>
-    b(n, Math.min(n + 120, 1080)),
-  );
+  const full = fullDay(date);
   expect(gaps(date, full, now)).toEqual([]);
   expect(nextDay(shift(date, -1), full, early)).toBe(shift(date, 1));
   expect(suggest({ start: 900, end: 975 })).toEqual({ start: 900, end: 960 });
@@ -63,10 +62,18 @@ it("finds the next opening and preserves duration", () => {
 });
 it("stops after 30 days when all openings are shorter than 30 minutes", () => {
   const list = Array.from({ length: 30 }, (_, i) =>
-    [540, 660, 780, 900, 1020].map((n) => ({
-      ...b(n, Math.min(n + 120, 1080)),
-      date: shift(date, i + 1),
-    })),
+    fullDay(shift(date, i + 1)),
   ).flat();
   expect(nextDay(date, list, now)).toBeUndefined();
+});
+it("offers the closest fitting start per distinct gap", () => {
+  expect(
+    alternatives({ start: 600, end: 630 }, [
+      { start: 630, end: 720 },
+      { start: 960, end: 1080 },
+    ]),
+  ).toEqual([
+    { start: 630, end: 660 },
+    { start: 960, end: 990 },
+  ]);
 });

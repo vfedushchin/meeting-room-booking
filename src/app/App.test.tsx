@@ -1,3 +1,8 @@
+import { http, delay, HttpResponse } from "msw";
+import { waitFor } from "@testing-library/react";
+import { afterEach } from "vitest";
+import { shift } from "../bookings/domain/booking";
+import { fullDay } from "../test/fullDay";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { it, expect, beforeAll, afterAll, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -5,6 +10,7 @@ import { setupServer } from "msw/node";
 import { handlers } from "../mocks/handlers";
 import { App } from "./App";
 const server = setupServer(...handlers(null, () => new Date(), 0));
+afterEach(() => server.resetHandlers());
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 11, 21, 10, 20));
@@ -121,3 +127,92 @@ it("recovers a failed save without duplicating the booking", async () => {
   await screen.findByText("After lunch");
   expect(screen.getAllByText("After lunch")).toHaveLength(1);
 });
+it("retains duration through a cleared start and validates on blur", async () => {
+  mount();
+  fireEvent.click(await screen.findByText("1:1 meeting"));
+  const start = screen.getByLabelText("Start");
+  fireEvent.change(start, { target: { value: "" } });
+  expect(start).not.toHaveAttribute("aria-invalid", "true");
+  fireEvent.blur(start);
+  await screen.findByText(/invalid time/i);
+  expect(start).toHaveAccessibleDescription(/invalid time/i);
+  expect(screen.getByLabelText("Meeting title")).not.toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  fireEvent.change(start, { target: { value: "15:00" } });
+  expect(screen.getByLabelText("End")).toHaveValue("15:45");
+  await waitFor(() => expect(screen.queryByText(/invalid time/i)).toBeNull());
+});
+it.each([
+  ["Date", "2026-12-23"],
+  ["End", "16:15"],
+])("clears a submitted overlap after changing %s", async (field, value) => {
+  mount();
+  fireEvent.click(await screen.findByText("15:00 – 16:15"));
+  fireEvent.click(screen.getByText(/15:00 – 16:00 · Book room/));
+  fireEvent.change(screen.getByLabelText("End"), {
+    target: { value: "16:30" },
+  });
+  fireEvent.click(screen.getByText("Create booking"));
+  await screen.findByText(/Another booking overlaps/);
+  fireEvent.change(screen.getByLabelText(field), { target: { value } });
+  await screen.findByLabelText("Available starts");
+  await waitFor(() =>
+    expect(screen.queryByText(/Another booking overlaps/)).toBeNull(),
+  );
+});
+it("keeps the selected day focused in the desktop calendar", async () => {
+  mount();
+  const day = await screen.findByRole("button", {
+    name: /Tuesday, December 22nd/,
+  });
+  day.focus();
+  fireEvent.click(day);
+  await screen.findByText("Team sync");
+  expect(day).toHaveFocus();
+});
+it("prevents a second submission while saving", async () => {
+  let writes = 0;
+  server.use(
+    http.post("*/api/bookings", async () => {
+      writes++;
+      await delay(120);
+      return HttpResponse.json(
+        {
+          id: "saved",
+          date: "2026-12-21",
+          start: "15:00",
+          end: "15:45",
+          title: "After lunch",
+        },
+        { status: 201 },
+      );
+    }),
+  );
+  await propose();
+  const pending = await screen.findByText("Saving…");
+  expect(pending).toBeDisabled();
+  fireEvent.click(pending);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(writes).toBe(1);
+});
+it("reports when no opening exists within the search limit", async () => {
+  mountWithFullSchedule();
+  await screen.findByText(/No opening in the next 30 days/);
+  expect(screen.getByText("New booking")).toBeDisabled();
+});
+function mountWithFullSchedule() {
+  server.use(
+    http.get("*/api/bookings", ({ request }) => {
+      const params = new URL(request.url).searchParams;
+      const date = params.get("date") ?? params.get("from")!;
+      return HttpResponse.json(
+        Array.from({ length: params.has("date") ? 1 : 30 }, (_, i) =>
+          fullDay(shift(date, i)),
+        ).flat(),
+      );
+    }),
+  );
+  mount();
+}

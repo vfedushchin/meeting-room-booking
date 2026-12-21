@@ -25,3 +25,12 @@ it("refreshes a conflict, persists changes and resets only demo data", async () 
   expect(await request(path)).toHaveLength(4);
   expect(localStorage.getItem("other")).toBe("keep");
 });
+it("rejects deletion after the meeting starts", async () => {
+  const path = "bookings?date=2026-12-21";
+  const list = (await request(path)) as { id: string; start: string }[];
+  const past = list.find((b) => b.start === "09:30")!;
+  await expect(remove(past.id)).rejects.toMatchObject({
+    code: "BOOKING_STARTED",
+  });
+  expect(await request(path)).toContainEqual(past);
+});
