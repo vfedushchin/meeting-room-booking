@@ -69,3 +69,32 @@ test("keyboard dismissal protects edits and restores focus", async ({
   await confirm.getByText("Discard changes", { exact: true }).click();
   await expect(trigger).toBeFocused();
 });
+
+test("hover previews only the booking under the pointer", async ({ page }) => {
+  await page.goto("./?date=2026-12-22");
+  const gap = page
+    .getByRole("region", { name: "Day schedule" })
+    .locator(".gap")
+    .nth(1);
+  await gap.hover({ position: { x: 24, y: 96 } });
+  await gap.evaluate((el) =>
+    Promise.all(el.getAnimations().map((a) => a.finished)),
+  );
+  await expect(gap).toHaveCSS("background-color", "rgba(0, 0, 0, 0)", {
+    timeout: 600,
+  });
+  const hint = gap.locator("span");
+  await expect(hint).toHaveText("Book 11:00 – 12:00");
+  await expect(hint).toHaveCSS("height", "96px");
+  const x = (await gap.boundingBox())!.width / 2;
+  await gap.hover({ position: { x, y: 168 } });
+  await expect(hint).toHaveText("Book 11:45 – 12:45");
+  await gap.hover({ position: { x, y: 216 } });
+  await expect(hint).toHaveText("Book 12:15 – 13:15");
+  await expect(hint).toHaveCSS("top", "216px");
+  await gap.hover({ position: { x, y: 288 } });
+  await expect(hint).toHaveText("Book 13:00 – 13:30");
+  await expect(hint).toHaveCSS("height", "48px");
+  await gap.click({ position: { x, y: 288 } });
+  await expect(page.getByText("13:00 – 13:30 · Book room")).toBeVisible();
+});

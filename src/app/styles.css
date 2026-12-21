@@ -353,6 +353,7 @@ section,
   font-weight: 450;
 }
 .gap span {
+  pointer-events: none;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -360,8 +361,13 @@ section,
   padding: 5px 10px;
   border-radius: 6px;
 }
-.gap:hover:not(:disabled),
-.gap:hover span {
+.gap:hover:not(:disabled) {
+  background: transparent;
+}
+.gap .gapPreview {
+  position: absolute;
+  inset-inline: 0;
+  justify-content: center;
   background: #f5f7ff;
   color: var(--blue);
 }

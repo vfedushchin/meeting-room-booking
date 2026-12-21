@@ -29,9 +29,10 @@ type Props = {
   pick: (s: Span) => void;
   open: (s: Span | Booking) => void;
 };
-const position = (s: Span, inset = 0) => ({
-  top: (s.start - 540) * 1.6 + inset,
-  height: lengthOf(s) * 1.6 - 2 * inset,
+const pixelsPerMinute = 96 / 60;
+const position = (s: Span, inset = 0, origin = 540) => ({
+  top: (s.start - origin) * pixelsPerMinute + inset,
+  height: lengthOf(s) * pixelsPerMinute - 2 * inset,
 });
 export function Timeline({
   day,
@@ -96,11 +97,15 @@ export function Timeline({
             </div>
           ))}
           {free.map((g) => {
+            const hint =
+              hover !== undefined && hover >= g.start && hover < g.end
+                ? suggest(g, hover)
+                : undefined;
             function at(e: React.MouseEvent<HTMLButtonElement>) {
-              if ((e.target as Element).closest("span")) return g.start;
               const n =
                 g.start +
-                (e.clientY - e.currentTarget.getBoundingClientRect().top) / 1.6;
+                (e.clientY - e.currentTarget.getBoundingClientRect().top) /
+                  pixelsPerMinute;
               return Math.max(
                 g.start,
                 Math.min(g.end - 30, Math.round(n / 15) * 15),
@@ -111,14 +116,22 @@ export function Timeline({
                 className={matches(g) ? "gap selected" : "gap"}
                 key={g.start}
                 style={position(g)}
-                onMouseMove={(e) => setHover(at(e))}
-                onMouseLeave={() => setHover(undefined)}
-                onClick={(e) => pick(suggest(g, e.detail ? at(e) : g.start))}
+                onPointerMove={(e) => {
+                  if (e.pointerType === "mouse") setHover(at(e));
+                }}
+                onPointerLeave={() => setHover(undefined)}
+                onClick={(e) => {
+                  setHover(undefined);
+                  pick(suggest(g, e.detail ? at(e) : g.start));
+                }}
               >
-                <span>
+                <span
+                  className={hint ? "gapPreview" : undefined}
+                  style={hint ? position(hint, 0, g.start) : undefined}
+                >
                   <Plus />
-                  {hover !== undefined && hover >= g.start && hover < g.end
-                    ? "Book at " + time(hover)
+                  {hint
+                    ? "Book " + range(hint)
                     : range(g) + " · " + duration(lengthOf(g)) + " free"}
                 </span>
               </button>
@@ -166,7 +179,7 @@ export function Timeline({
             <div
               ref={marker}
               className="now"
-              style={{ top: (clock - 540) * 1.6 }}
+              style={{ top: (clock - 540) * pixelsPerMinute }}
             >
               <span>{time(clock)}</span>
             </div>
