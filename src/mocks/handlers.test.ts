@@ -2,7 +2,7 @@ import { setupServer } from "msw/node";
 import { beforeAll, afterAll, expect, it } from "vitest";
 import { handlers } from "./handlers";
 import { save, remove, reset } from "../bookings/api/bookings";
-import { request } from "../shared/api/request";
+import { request } from "../bookings/api/request";
 const server = setupServer(
   ...handlers("conflict", () => new Date(2026, 11, 21, 10, 20), 0),
 );

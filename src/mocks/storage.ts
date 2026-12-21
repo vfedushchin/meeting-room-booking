@@ -40,3 +40,11 @@ export function read(today: string) {
   write(items);
   return items;
 }
+
+export function subscribeToBookings(onChange: () => void) {
+  function onStorage(event: StorageEvent) {
+    if (event.key === storageKey || event.key === null) onChange();
+  }
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
+}

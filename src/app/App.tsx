@@ -1,5 +1,5 @@
 import { BookingDialog } from "../bookings/ui/BookingDialog";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { DayPicker } from "react-day-picker";
 import { format, parseISO } from "date-fns";
@@ -15,7 +15,8 @@ import {
   ChevronRight,
   CalendarDays,
 } from "lucide-react";
-import { schedule, reset } from "../bookings/api/bookings";
+import { schedule, refreshSchedules } from "../bookings/api/queries";
+import { reset } from "../bookings/api/bookings";
 import {
   dayOf,
   workingDay,
@@ -34,8 +35,8 @@ import {
 import { Timeline } from "../bookings/ui/Timeline";
 import { useNow } from "../shared/lib/useNow";
 import { Confirm } from "../shared/ui/Confirm";
-import { duration, range } from "../shared/lib/display";
-import { storageKey } from "../mocks/storage";
+import { duration, range } from "../bookings/ui/display";
+
 import room from "./room.svg";
 import "react-day-picker/style.css";
 import "./styles.css";
@@ -70,6 +71,7 @@ function Summary({ events }: { events: Booking[] }) {
 }
 export function App() {
   const now = useNow();
+  const dateButton = useRef<HTMLButtonElement>(null);
   const [day, setDay] = useState(currentDay);
   const [month, setMonth] = useState(() => parseISO(day));
   const [selection, pick] = useState<Span>();
@@ -79,7 +81,7 @@ export function App() {
   const client = useQueryClient();
   const query = useQuery(schedule(day));
   const events = query.data;
-  const free = gaps(day, events ?? [], now);
+  const free = query.isError ? [] : gaps(day, { bookings: events ?? [], now });
   const chosen =
     selection && free.some((g) => containsInterval(g, selection))
       ? selection
@@ -88,9 +90,9 @@ export function App() {
     events && free[0] ? (chosen ?? suggest(free[0])) : undefined;
   const search = useQuery({
     ...schedule(shift(day, 1), shift(day, searchDays)),
-    enabled: !!events && !proposedBooking,
+    enabled: !!events && !query.isError && !proposedBooking,
   });
-  const next = search.data && nextDay(day, search.data, now);
+  const next = search.data && nextDay(day, { bookings: search.data, now });
   function go(d: string) {
     setDay(d);
     setMonth(parseISO(d));
@@ -102,19 +104,13 @@ export function App() {
     url.searchParams.set("date", day);
     history.replaceState(null, "", url);
   }, [day]);
-  useEffect(() => {
-    function sync(e: StorageEvent) {
-      if (e.key === storageKey || e.key === null)
-        void client.invalidateQueries();
-    }
-    window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
-  }, [client]);
   const restore = useMutation({
     mutationFn: reset,
+    networkMode: "always",
+    retry: false,
     onSuccess: () => {
       go(dayOf(new Date()));
-      void client.invalidateQueries();
+      void refreshSchedules(client);
       toast.success("Demo data reset");
     },
     onError: (e) => toast.error(e.message),
@@ -191,7 +187,7 @@ export function App() {
         <article>
           <div className={`${styles.datebar} row`}>
             <Popover.Root open={calendar} onOpenChange={setCalendar}>
-              <Popover.Trigger id="schedule-date" className={styles.date}>
+              <Popover.Trigger ref={dateButton} className={styles.date}>
                 <CalendarDays />
                 {format(parseISO(day), "EEEE, MMMM d")}
               </Popover.Trigger>
@@ -226,11 +222,12 @@ export function App() {
           )}
           {query.isError && (
             <section role="alert" className={styles.message}>
+              {events ? "Schedule may be outdated. " : ""}
               {query.error.message}
               <button onClick={() => query.refetch()}>Retry</button>
             </section>
           )}
-          {events && !proposedBooking && (
+          {events && !query.isError && !proposedBooking && (
             <section className={styles.message} aria-live="polite">
               {day < dayOf(now) ? "Past date" : "No availability left"}
               {search.isPending ? (
@@ -252,6 +249,7 @@ export function App() {
               day={day}
               now={now}
               events={events}
+              unavailable={query.isError}
               free={free}
               selected={chosen}
               pick={pick}
@@ -271,6 +269,7 @@ export function App() {
       )}
       {editing && (
         <BookingDialog
+          fallbackFocus={dateButton}
           day={day}
           now={now}
           item={editing}

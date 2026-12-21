@@ -27,23 +27,37 @@ export function validDuration(size: number) {
   return size >= bookingDuration.min && size <= bookingDuration.max;
 }
 export const dayOf = (now: Date) => format(now, "yyyy-MM-dd");
-export const shift = (day: string, n: number) =>
-  dayOf(addDays(parseISO(day), n));
-export const minutes = (s: string) =>
-  Number(s.slice(0, 2)) * 60 + Number(s.slice(3));
-export const time = (n: number) =>
-  [Math.floor(n / 60), n % 60].map((v) => String(v).padStart(2, "0")).join(":");
-export const span = (b: Draft): Span => ({
-  start: minutes(b.start),
-  end: minutes(b.end),
+export const shift = (day: string, days: number) =>
+  dayOf(addDays(parseISO(day), days));
+export const minutes = (value: string) =>
+  Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+export const time = (minuteOfDay: number) =>
+  [Math.floor(minuteOfDay / 60), minuteOfDay % 60]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+export const span = (booking: Draft): Span => ({
+  start: minutes(booking.start),
+  end: minutes(booking.end),
 });
-export const lengthOf = (s: Span) => s.end - s.start;
-export function status(b: Draft, now: Date) {
-  const at = (t: string) => parseISO(b.date + "T" + t);
-  return at(b.start) > now ? "Upcoming" : at(b.end) > now ? "Ongoing" : "Past";
+export const lengthOf = (interval: Span) => interval.end - interval.start;
+export function status(booking: Draft, now: Date) {
+  const at = (value: string) => parseISO(booking.date + "T" + value);
+  return at(booking.start) > now
+    ? "Upcoming"
+    : at(booking.end) > now
+      ? "Ongoing"
+      : "Past";
 }
-export function validate(b: Draft, list: Booking[], now: Date, id?: string) {
-  const { start, end } = span(b);
+export type ScheduleContext = {
+  bookings: readonly Booking[];
+  now: Date;
+  excludeBookingId?: string;
+};
+export function validate(
+  draft: Draft,
+  { bookings, now, excludeBookingId }: ScheduleContext,
+) {
+  const { start, end } = span(draft);
   if (start < workingDay.start || start > workingDay.end - bookingDuration.min)
     return {
       field: "start",
@@ -54,18 +68,18 @@ export function validate(b: Draft, list: Booking[], now: Date, id?: string) {
       field: "end",
       message: `Choose ${bookingDuration.min}–${bookingDuration.max} minutes, ending by ${time(workingDay.end)}.`,
     } as const;
-  if (parseISO(b.date + "T" + b.start) < now)
+  if (parseISO(draft.date + "T" + draft.start) < now)
     return {
       field: "start",
       message: "Choose a time that has not passed.",
     } as const;
   if (
-    list.some(
-      (x) =>
-        x.date === b.date &&
-        x.id !== id &&
-        minutes(x.start) < end &&
-        start < minutes(x.end),
+    bookings.some(
+      (existing) =>
+        existing.date === draft.date &&
+        existing.id !== excludeBookingId &&
+        minutes(existing.start) < end &&
+        start < minutes(existing.end),
     )
   )
     return {
@@ -73,7 +87,10 @@ export function validate(b: Draft, list: Booking[], now: Date, id?: string) {
       message: "Another booking overlaps this time.",
     } as const;
 }
-export function gaps(day: string, list: Booking[], now: Date, id?: string) {
+export function gaps(
+  day: string,
+  { bookings, now, excludeBookingId }: ScheduleContext,
+) {
   const today = dayOf(now);
   if (day < today) return [];
   let cursor = Math.max(
@@ -85,34 +102,39 @@ export function gaps(day: string, list: Booking[], now: Date, id?: string) {
       : 0,
   );
   const result: Span[] = [];
-  for (const b of list
-    .filter((x) => x.date === day && x.id !== id)
+  for (const interval of bookings
+    .filter(
+      (booking) => booking.date === day && booking.id !== excludeBookingId,
+    )
     .map(span)
-    .sort((a, b) => a.start - b.start)) {
-    if (b.start - cursor >= bookingDuration.min)
-      result.push({ start: cursor, end: b.start });
-    cursor = Math.max(cursor, b.end);
+    .sort((left, right) => left.start - right.start)) {
+    if (interval.start - cursor >= bookingDuration.min)
+      result.push({ start: cursor, end: interval.start });
+    cursor = Math.max(cursor, interval.end);
   }
   if (workingDay.end - cursor >= bookingDuration.min)
     result.push({ start: cursor, end: workingDay.end });
   return result;
 }
-export function nextDay(day: string, list: Booking[], now: Date) {
+export function nextDay(day: string, context: ScheduleContext) {
   for (let i = 1; i <= searchDays; i++) {
-    const d = shift(day, i);
-    if (gaps(d, list, now).length) return d;
+    const candidate = shift(day, i);
+    if (gaps(candidate, context).length) return candidate;
   }
 }
-export const suggest = (g: Span, start = g.start) => ({
+export const suggest = (
+  availableInterval: Span,
+  start = availableInterval.start,
+) => ({
   start,
-  end: Math.min(start + bookingDuration.preferred, g.end),
+  end: Math.min(start + bookingDuration.preferred, availableInterval.end),
 });
 export function alternatives(wanted: Span, free: Span[]) {
   const size = lengthOf(wanted);
   if (!validDuration(size)) return [];
   const nearest = free
-    .filter((g) => lengthOf(g) >= size)
-    .map((g) => Math.max(g.start, Math.min(wanted.start, g.end - size)));
+    .filter((gap) => lengthOf(gap) >= size)
+    .map((gap) => Math.max(gap.start, Math.min(wanted.start, gap.end - size)));
   return nearest
     .sort((a, b) => Math.abs(a - wanted.start) - Math.abs(b - wanted.start))
     .slice(0, 3)

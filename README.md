@@ -37,6 +37,10 @@ Append a query string to the app URL. Combine a mode with `&date=YYYY-MM-DD` to 
 
 After a conflict Roomly suggests up to three distinct free intervals, ordered by proximity to the requested start. For each interval it picks the nearest start that fits the original duration, down to the minute. This avoids filling all three choices with adjacent minutes in one opening.
 
+Offline writes fail immediately and keep the draft open. Reconnect and submit again to retry. Requests time out after 12 seconds. If a write times out, check the schedule before retrying because the server may have received it.
+
+Confirmed changes update cached days and search results before a refresh. If the refresh fails, the last known schedule remains visible with a warning. Time choices and conflict alternatives stay unavailable until the schedule reloads successfully.
+
 Reloading re-arms a one-shot demo. The competing booking remains in storage until deleted or reset.
 
 ## Architecture

@@ -216,3 +216,67 @@ function mountWithFullSchedule() {
   );
   mount();
 }
+
+it("rejects an offline write without queuing it or locking the dialog", async () => {
+  mount();
+  fireEvent.click(await screen.findByText("Design review"));
+  fireEvent.change(screen.getByLabelText("Meeting title"), {
+    target: { value: "Offline draft" },
+  });
+  const saves = vi.fn();
+  server.use(
+    http.patch("*/api/bookings/:id", () => {
+      saves();
+      return HttpResponse.error();
+    }),
+  );
+  fireEvent(window, new Event("offline"));
+  try {
+    fireEvent.click(screen.getByText("Save changes"));
+    await screen.findByText(/offline/i, { selector: "[role=alert]" });
+    expect(screen.getByLabelText("Meeting title")).toHaveValue("Offline draft");
+    expect(screen.getByText("Cancel")).toBeEnabled();
+    fireEvent.click(screen.getByText("Cancel"));
+    fireEvent.click(screen.getByText("Discard changes"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  } finally {
+    fireEvent(window, new Event("online"));
+  }
+  expect(saves).not.toHaveBeenCalled();
+});
+async function draftBeforeRefreshFailure() {
+  mount();
+  fireEvent.click(await screen.findByText("15:00 – 16:15"));
+  fireEvent.click(screen.getByText(/15:00 – 16:00 · Book room/));
+  fireEvent.change(screen.getByLabelText("Meeting title"), {
+    target: { value: "Review draft" },
+  });
+  server.use(
+    http.get("*/api/bookings", () => HttpResponse.error(), { once: true }),
+  );
+  fireEvent.click(screen.getByText("Create booking"));
+}
+it("keeps confirmed writes visible when the follow-up GET fails", async () => {
+  await draftBeforeRefreshFailure();
+  await screen.findByText("Retry");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.getByText("Review draft")).toBeVisible();
+  expect(screen.queryByText("15:00 – 16:15")).toBeNull();
+  expect(screen.getByText("New booking")).toBeDisabled();
+  fireEvent.click(screen.getByText("Retry"));
+  await waitFor(() => expect(screen.getByText("New booking")).toBeEnabled());
+});
+it("withholds stale choices after a conflict until retry succeeds", async () => {
+  server.use(...handlers("conflict", () => new Date(), 0));
+  await draftBeforeRefreshFailure();
+  const retry = await screen.findByText(/Unable to load schedule. Retry/);
+  await screen.findByText(/just booked/);
+  expect(screen.queryByText("Available alternatives")).toBeNull();
+  expect(screen.queryByLabelText("Available starts")).toBeNull();
+  expect(screen.getByLabelText("Meeting title")).toHaveValue("Review draft");
+  fireEvent.click(retry);
+  await screen.findByText("Available alternatives");
+  fireEvent.click(screen.getByText("13:00 – 14:00"));
+  fireEvent.click(screen.getByText("Create booking"));
+  await screen.findByText("Review draft");
+});

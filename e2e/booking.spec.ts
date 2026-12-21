@@ -167,3 +167,43 @@ test("manual re-entry keeps the duration and releases a corrected conflict", asy
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByText("15:00 – 15:45", { exact: true })).toBeVisible();
 });
+
+test("focus returns to the date when the last opening is booked", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 21, 17, 15));
+  await page.goto("./");
+  const trigger = page.getByRole("button", { name: "New booking" });
+  await expect(trigger).toBeEnabled();
+  await trigger.press("Enter");
+  await page.getByText("Create booking").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(trigger).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Monday, December 21", exact: true }),
+  ).toBeFocused();
+});
+
+test("reconnecting never submits an offline draft without explicit retry", async ({
+  page,
+  context,
+}) => {
+  await page.goto("./");
+  await page.getByText("Design review").click();
+  const title = page.getByLabel("Meeting title");
+  await title.fill("Offline review");
+  await context.setOffline(true);
+  const save = page.getByText("Save changes");
+  await save.click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+    "offline",
+  );
+  await expect(save).toBeEnabled();
+  await expect(page.getByText("Cancel")).toBeEnabled();
+  await context.setOffline(false);
+  await expect(title).toHaveValue("Offline review");
+  await save.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText("Offline review")).toBeVisible();
+});

@@ -23,13 +23,14 @@ import {
   type Booking,
   type Span,
 } from "../domain/booking";
-import { duration, range } from "../../shared/lib/display";
+import { duration, range, meetingTitle } from "./display";
 
 type Props = {
   day: string;
   now: Date;
   events: Booking[];
   free: Span[];
+  unavailable: boolean;
   selected?: Span;
   pick: (s: Span) => void;
   open: (s: Span | Booking) => void;
@@ -62,6 +63,7 @@ export function Timeline({
   now,
   events,
   free,
+  unavailable,
   selected,
   pick,
   open,
@@ -89,22 +91,22 @@ export function Timeline({
     if (el && el.getBoundingClientRect().top > innerHeight - 90)
       el.scrollIntoView({ block: "center" });
   }, [day]);
-  const matches = (g: Span) => !!selected && containsInterval(g, selected);
+  const matches = (gap: Span) => !!selected && containsInterval(gap, selected);
   return (
     <>
       {free.length > 0 && (
         <div className={styles.offers}>
-          {free.map((g) => (
+          {free.map((gap) => (
             <button
-              key={g.start}
-              aria-pressed={matches(g)}
+              key={gap.start}
+              aria-pressed={matches(gap)}
               onClick={() =>
-                matches(g) && selected ? open(selected) : pick(suggest(g))
+                matches(gap) && selected ? open(selected) : pick(suggest(gap))
               }
             >
-              <strong>{range(g)}</strong>
-              <small>{duration(lengthOf(g))} free</small>
-              {matches(g) ? <Check /> : <ArrowUpRight />}
+              <strong>{range(gap)}</strong>
+              <small>{duration(lengthOf(gap))} free</small>
+              {matches(gap) ? <Check /> : <ArrowUpRight />}
             </button>
           ))}
         </div>
@@ -145,62 +147,65 @@ export function Timeline({
               <span>{time(workingDay.start + i * 60)}</span>
             </div>
           ))}
-          {free.map((g) => {
+          {free.map((gap) => {
             const hint =
-              hover !== undefined && hover >= g.start && hover < g.end
-                ? suggest(g, hover)
+              hover !== undefined && hover >= gap.start && hover < gap.end
+                ? suggest(gap, hover)
                 : undefined;
             function at(e: React.MouseEvent<HTMLButtonElement>) {
-              const n =
-                g.start +
+              const pointerMinute =
+                gap.start +
                 (e.clientY - e.currentTarget.getBoundingClientRect().top) /
                   pixelsPerMinute;
-              let start = Math.round(n / shortcutStep) * shortcutStep;
-              if (selected && matches(g)) {
-                if (n < selected.start && start >= selected.start)
+              let start =
+                Math.round(pointerMinute / shortcutStep) * shortcutStep;
+              if (selected && matches(gap)) {
+                if (pointerMinute < selected.start && start >= selected.start)
                   start -= shortcutStep;
-                if (n >= selected.end) start = Math.max(start, selected.end);
+                if (pointerMinute >= selected.end)
+                  start = Math.max(start, selected.end);
               }
               return Math.max(
-                g.start,
-                Math.min(g.end - bookingDuration.min, start),
+                gap.start,
+                Math.min(gap.end - bookingDuration.min, start),
               );
             }
             return (
               <button
                 data-testid="free-interval"
                 className={
-                  matches(g) ? `${styles.gap} ${styles.selected}` : styles.gap
+                  matches(gap) ? `${styles.gap} ${styles.selected}` : styles.gap
                 }
-                key={g.start}
-                style={position(g)}
+                key={gap.start}
+                style={position(gap)}
                 onPointerMove={(e) => {
                   if (e.pointerType === "mouse") setHover(at(e));
                 }}
                 onPointerLeave={() => setHover(undefined)}
                 onClick={(e) => {
                   setHover(undefined);
-                  pick(suggest(g, e.detail ? at(e) : g.start));
+                  pick(suggest(gap, e.detail ? at(e) : gap.start));
                 }}
               >
                 <span
                   className={hint ? styles.gapPreview : undefined}
-                  style={hint ? hoverPosition(hint, g, selected) : undefined}
+                  style={hint ? hoverPosition(hint, gap, selected) : undefined}
                 >
                   <Plus />
                   {hint
                     ? "Book " + range(hint)
-                    : range(g) + " · " + duration(lengthOf(g)) + " free"}
+                    : range(gap) + " · " + duration(lengthOf(gap)) + " free"}
                 </span>
               </button>
             );
           })}
-          {events.map((b, i) => {
+          {events.map((booking, i) => {
             const Icon = [Users, Layers, PenTool, MessagesSquare][i % 4]!;
-            const state = status(b, now);
+            const state = status(booking, now);
             return (
               <button
-                key={b.id}
+                disabled={unavailable}
+                key={booking.id}
                 className={[
                   styles.meeting,
                   styles["color" + ((i % 4) + 1)],
@@ -208,19 +213,19 @@ export function Timeline({
                 ]
                   .filter(Boolean)
                   .join(" ")}
-                style={position(span(b), 2)}
-                onClick={() => open(b)}
+                style={position(span(booking), 2)}
+                onClick={() => open(booking)}
               >
                 <i>
                   <Icon />
                 </i>
                 <div>
-                  <strong>{b.title || "Untitled meeting"}</strong>
-                  <small>{range(span(b))}</small>
+                  <strong>{meetingTitle(booking.title)}</strong>
+                  <small>{range(span(booking))}</small>
                 </div>
                 <span>
                   {state === "Upcoming"
-                    ? duration(lengthOf(span(b)))
+                    ? duration(lengthOf(span(booking)))
                     : state === "Past"
                       ? "Ended"
                       : state}

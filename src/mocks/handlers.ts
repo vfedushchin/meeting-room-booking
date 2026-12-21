@@ -7,7 +7,7 @@ import {
   validate,
   status,
 } from "../bookings/domain/booking";
-import type { ErrorCode } from "../shared/api/request";
+import type { ErrorCode } from "../bookings/api/request";
 import { read, write, storageKey } from "./storage";
 
 const fail = (
@@ -110,7 +110,7 @@ export function handlers(
         ),
       );
     const b = { ...parsed.data, id: current?.id ?? crypto.randomUUID() };
-    const issue = validate(b, others, now);
+    const issue = validate(b, { bookings: others, now });
     if (issue?.field === "conflict")
       return fail(409, "BOOKING_CONFLICT", issue.message);
     if (issue)
