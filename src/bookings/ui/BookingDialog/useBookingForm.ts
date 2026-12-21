@@ -79,8 +79,10 @@ export function useBookingForm({ item, day, now, close }: BookingProps) {
   const free = available ? gaps(values.date, context) : [];
   const wanted = span(values);
   const size = values.start && values.end ? lengthOf(wanted) : 0;
+  // The cache can already contain our confirmed write while the dialog
+  // waits for the schedule refresh. It is not a conflict with this draft.
   const issue =
-    available && draftSchema.safeParse(values).success
+    !busy && available && draftSchema.safeParse(values).success
       ? validate(values, context)
       : undefined;
   const stale =

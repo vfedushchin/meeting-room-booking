@@ -101,11 +101,38 @@ test("slow demo explains the delay while loading and submitting", async ({
   await expect(banner).toContainText("2.2 seconds");
   await expect(page.getByLabel("Loading schedule")).toBeVisible();
   await page.getByRole("button", { name: "New booking" }).click();
+  const dialog = page.getByRole("dialog", { name: "New booking" });
+  const validation = await dialog.evaluateHandle((form) => {
+    const seen: string[] = [];
+    const observer = new MutationObserver(() => {
+      const warning = form.querySelector('[role="alert"]')?.textContent?.trim();
+      if (warning) seen.push(warning);
+      for (const input of form.querySelectorAll('[aria-invalid="true"]')) {
+        seen.push(`Invalid: ${input.getAttribute("name")}`);
+      }
+    });
+    observer.observe(form, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["aria-invalid"],
+    });
+    return { observer, seen };
+  });
   await page.getByRole("button", { name: "Create booking" }).click();
   await expect(page.getByText("Saving…")).toBeDisabled();
   await expect(page.getByText("Untitled meeting", { exact: true })).toBeVisible(
     { timeout: 10000 },
   );
+  await expect(dialog).toHaveCount(0);
+  expect(
+    await validation.evaluate(({ observer, seen }) => {
+      observer.disconnect();
+      return seen;
+    }),
+  ).toEqual([]);
+  await validation.dispose();
 });
 test("conflict instructions remain visible late in the day and lead to a successful retry", async ({
   page,
